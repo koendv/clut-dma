@@ -126,7 +126,7 @@ Three areas in MCU memory, little-endian:
 |---|---|---|
 | FB | bitmap, 1 bit per pixel, in the row layout or the tile layout | none (row), 8 bytes (tile) |
 | MAP | 4-bit CLUT index per tile, tile *t* is nibble *t* | none |
-| CLUT | 16 entries of 32 bits: foreground 15:0, background 31:16 | 64 bytes |
+| CLUT | 16 entries of 32 bits: background 15:0, foreground 31:16 | 64 bytes |
 
 TILE_COLS is the number of tiles per tile row, the display width divided
 by 8 and rounded up. The bitmap is in one of two layouts:
@@ -214,7 +214,7 @@ MAP_START = MAP, MAP_NIBBLE = 0, and W and H the size of the display.
 With NO_MAP set, the engine reads no map: every tile uses CLUT entry 0,
 and MAP_START and MAP_NIBBLE are not used. A plain 1-bit bitmap is then
 sent with one color pair, and the CLUT is a single word: with white as all
-ones and black as all zeros, 0x0000FFFF is white on black and 0xFFFF0000
+ones and black as all zeros, 0xFFFF0000 is white on black and 0x0000FFFF
 black on white, in RGB565, RGB444 and RGB666 alike.
 
 With BPP2 set, a pixel has 2 bits, in the row layout only, and CLUT bit 6
@@ -516,7 +516,7 @@ with it. The following are conventions of this
 description, not features of the method. Each has the alternative given,
 which works with the same logic, only connected differently: the
 leftmost pixel in bit 7 or in bit 0 of a byte; an even tile in the low or
-in the high nibble of a map byte; the foreground in the low or in the
+in the high nibble of a map byte; the background in the low or in the
 high half of a CLUT word; words little-endian or big-endian; and the
 register offsets and the bit positions within CTRL and SIZE, which can be
 assigned otherwise.
@@ -589,9 +589,9 @@ assigned otherwise.
     blends between foreground and background. The CLUT is extended to four
     colors per index. One CLUT entry then is 64 bits holding four RGB565 or
     RGB444 colors, 128-byte aligned, at address `CLUT | idx << 3`: word 0
-    is the 1-bit CLUT word, foreground in bits 15:0 and background in bits
-    31:16, and word 1 holds the blend near the foreground in bits 15:0 and
-    the blend near the background in bits 31:16. For RGB666 or RGB888, 128
+    is the 1-bit CLUT word, background in bits 15:0 and foreground in bits
+    31:16, and word 1 holds the blend near the background in bits 15:0 and
+    the blend near the foreground in bits 31:16. For RGB666 or RGB888, 128
     bits at `CLUT | idx << 4`, 256-byte aligned. The low bit of a pixel is
     the 1-bit image and the high bit marks a blend: 00 the background, 01
     the foreground, 10 the blend near the background, 11 the blend near
@@ -676,7 +676,7 @@ assigned otherwise.
     with one color pair, without the map in memory: 525 bytes for a 240×280
     display, most of the memory in a page buffer of one tile row. The CLUT
     is then a single word; with white as all ones and black as all zeros,
-    0x0000FFFF is white on black and 0xFFFF0000 black on white in RGB565,
+    0xFFFF0000 is white on black and 0x0000FFFF black on white in RGB565,
     RGB444 and RGB666 alike. As a graphics library without a tile map
     uses entry 0 for every tile (u8g2), the driver sets NO_MAP when the
     library has no map. Also a bit that makes the engine use fixed colors
@@ -696,9 +696,9 @@ assigned otherwise.
     only the contents of the CLUT and the codes the CPU draws differ. The
     code of a pixel is its coverage: 0 the background, 1 and 2 a third and
     two thirds of the way from the background to the foreground, 3 the
-    foreground. Word 0 of a CLUT entry holds the background in bits 31:16
-    and the blend at a third in bits 15:0; word 1 the blend at two thirds
-    in bits 31:16 and the foreground in bits 15:0. The CPU computes the two
+    foreground. Word 0 of a CLUT entry holds the background in bits 15:0
+    and the blend at a third in bits 31:16; word 1 the blend at two thirds
+    in bits 15:0 and the foreground in bits 31:16. The CPU computes the two
     blends and stores them in the CLUT. In the reference implementation
     the blends are mixed in linear light, per color channel: with the
     channels of the foreground *f* and of the background *b* as 8-bit
@@ -792,7 +792,7 @@ assigned otherwise.
     marks the end of the tile; the high bits are in a second 8-bit shift
     register beside it, without a sentinel, shifted with it, by 1 bit per
     pixel or by 2 for RGB444. Per pixel the high bit selects word 0 or word
-    1, and the low bit the halfword: bits 15:0 when 1, bits 31:16 when 0.
+    1, and the low bit the halfword: bits 31:16 when 1, bits 15:0 when 0.
     The second register is in the output stage only; in memory the 2 bits
     of a pixel are side by side, not in two planes (variant 16). With BPP2
     clear, word 1 is not read, the high bits are 0, and the engine works as
@@ -802,7 +802,7 @@ assigned otherwise.
     ```
     code  = (FB[y * 2 * TILE_COLS + x / 4] >> (6 - 2 * (x % 4))) & 3
     word  = 32-bit word at CLUT + 8 * idx + 4 * (code >> 1)
-    color = code & 1 ? word bits 15:0 : word bits 31:16
+    color = code & 1 ? word bits 31:16 : word bits 15:0
     ```
 
     NO_MAP (variant 20) works as at 1 bit per pixel: the engine reads no

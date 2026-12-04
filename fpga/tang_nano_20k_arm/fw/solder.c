@@ -354,7 +354,7 @@ void solder_init(volatile uint8_t *mem, demo_byte byte)
 #else
   /* no tile map: entry 0 of the table for every tile, one word, white on
      black. in fbmem, where clut_dma reads it */
-  *(volatile uint32_t *)(mem + CLUT_OFS) = 0x00000FFFu;
+  *(volatile uint32_t *)(mem + CLUT_OFS) = 0x0FFF0000u;
   u8g2_SetClutTable(&u8g2, (const uint16_t (*)[2])(void *)(m + CLUT_OFS));
 #endif
   mui_Init(&mui, &u8g2, m_fds, m_list, sizeof m_list / sizeof m_list[0]);

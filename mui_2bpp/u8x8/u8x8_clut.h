@@ -6,7 +6,7 @@
 #define U8X8_CLUT_NATIVE_RGB444 1
 #define U8X8_CLUT_NATIVE_RGB565 2
 
-/* color lookup table, native rgb444 or rgb565. [idx][0] = foreground, [idx][1] = background */
+/* color lookup table, native rgb444 or rgb565. [idx][0] = background, [idx][1] = foreground */
 typedef uint16_t clut_t[U8X8_CLUT_ENTRY_CNT][2];
 
 /* color lookup table, 24bpp. [idx][0] = foreground, [idx][1] = background */

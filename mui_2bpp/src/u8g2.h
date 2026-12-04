@@ -155,8 +155,9 @@ struct u8g2_struct
 #define u8g2_SetClutMap(u8g2, map) (u8g2_GetU8x8(u8g2)->tile_clut_map = (map))
 
 /* the clut: 16 entries of two 32-bit words, as read by clut_dma: the color
-   of code c in entry i is word clut[i][c >> 1], bits 15:0 when c is odd,
-   31:16 when even. 128-byte aligned for clut_dma. NULL: a gray ramp */
+   of code c in entry i is word clut[i][c >> 1], bits 31:16 when c is odd,
+   15:0 when even: halfword c of the entry, little endian. 128-byte
+   aligned for clut_dma. NULL: a gray ramp */
 void u8g2_SetClutTable2bpp(u8g2_t *u8g2, const uint32_t (*clut)[2]);
 const uint32_t (*u8g2_GetClutTable2bpp(u8x8_t *u8x8))[2];
 
@@ -308,10 +309,10 @@ void u8g2_GetBarRows(u8g2_t *u8g2, u8g2_uint_t y, u8g2_uint_t padding_v, uint8_t
 #endif
 
 /* the two words of a clut entry, as clut_dma reads them: code c in word
-   c >> 1, bits 15:0 when c is odd, 31:16 when even */
+   c >> 1, bits 31:16 when c is odd, 15:0 when even */
 #define U8G2_ROLE_WORDS(fg, bg) { \
-  U8G2_NATIVE_(fg, bg, 0) << 16 | U8G2_NATIVE_(fg, bg, 1), \
-  U8G2_NATIVE_(fg, bg, 2) << 16 | U8G2_NATIVE_(fg, bg, 3) }
+  U8G2_NATIVE_(fg, bg, 1) << 16 | U8G2_NATIVE_(fg, bg, 0), \
+  U8G2_NATIVE_(fg, bg, 3) << 16 | U8G2_NATIVE_(fg, bg, 2) }
 
 #if defined(__GNUC__) && !defined(__clang__)
 #define u8g2_SetRoleColor(u8g2, role, fg, bg) do { \
@@ -325,8 +326,8 @@ void u8g2_GetBarRows(u8g2_t *u8g2, u8g2_uint_t y, u8g2_uint_t padding_v, uint8_t
 #define U8G2_COLOR_NATIVE_(c) U8G2_NATIVE_(c, c, 3)
 #define u8g2_SetRolePalette(u8g2, role, c0, c1, c2, c3) do { \
     static const uint32_t u8g2_rp_[2] = { \
-      U8G2_COLOR_NATIVE_(c0) << 16 | U8G2_COLOR_NATIVE_(c1), \
-      U8G2_COLOR_NATIVE_(c2) << 16 | U8G2_COLOR_NATIVE_(c3) }; \
+      U8G2_COLOR_NATIVE_(c1) << 16 | U8G2_COLOR_NATIVE_(c0), \
+      U8G2_COLOR_NATIVE_(c3) << 16 | U8G2_COLOR_NATIVE_(c2) }; \
     (u8g2)->clut[role][0] = u8g2_rp_[0]; \
     (u8g2)->clut[role][1] = u8g2_rp_[1]; \
   } while (0)
@@ -340,8 +341,8 @@ void u8g2_GetBarRows(u8g2_t *u8g2, u8g2_uint_t y, u8g2_uint_t padding_v, uint8_t
 static inline void u8g2_SetRoleClut(u8g2_t *u8g2, uint8_t role,
     uint16_t c0, uint16_t c1, uint16_t c2, uint16_t c3)
 {
-  u8g2->clut[role][0] = (uint32_t)c0 << 16 | c1;
-  u8g2->clut[role][1] = (uint32_t)c2 << 16 | c3;
+  u8g2->clut[role][0] = (uint32_t)c1 << 16 | c0;
+  u8g2->clut[role][1] = (uint32_t)c3 << 16 | c2;
 }
 
 #endif /* U8G2_H */

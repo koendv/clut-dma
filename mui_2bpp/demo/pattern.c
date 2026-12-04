@@ -17,11 +17,11 @@
 static uint8_t buf[U8G2_BUF_SIZE];
 static uint8_t map[(U8G2_TILE_COLS * U8G2_TILE_ROWS + 1) / 2];
 
-/* {code 0 << 16 | code 1, code 2 << 16 | code 3}, rgb444 */
+/* {code 1 << 16 | code 0, code 3 << 16 | code 2}, rgb444 */
 static const uint32_t clut[16][2] = {
-  { 0x0000000FUL, 0x00F00F00UL },
-  { 0x0FFF00FFUL, 0x0F0F0FF0UL },
-  { 0x01230456UL, 0x07890ABCUL },
+  { 0x000F0000UL, 0x0F0000F0UL },
+  { 0x00FF0FFFUL, 0x0FF00F0FUL },
+  { 0x04560123UL, 0x0ABC0789UL },
 };
 
 int main(int argc, char **argv)

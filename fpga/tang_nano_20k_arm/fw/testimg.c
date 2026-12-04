@@ -54,8 +54,8 @@ void pattern(volatile uint8_t *mem)
   unsigned x, y, i;
 
   /* NO_MAP: white is all ones and black all zeros in every format */
-  *(volatile uint32_t *)(mem + MONO_OFS)  = 0x0000FFFFu;
-  *(volatile uint32_t *)(mem + MONO2_OFS) = 0xFFFF0000u;
+  *(volatile uint32_t *)(mem + MONO_OFS)  = 0xFFFF0000u;
+  *(volatile uint32_t *)(mem + MONO2_OFS) = 0x0000FFFFu;
 
   clear(mem);
   for (y = 0; y < LCD_H; y++)
@@ -75,9 +75,9 @@ void pattern(volatile uint8_t *mem)
     unsigned fr = (i & 4) ? hi : 48, fg = (i & 2) ? hi : 48, fb_ = (i & 1) ? hi : 48;
     unsigned br = (i & 4) ? lo : 0, bg = (i & 2) ? lo : 0, bb = (i & 1) ? lo : 0;
     uint16_t f = rgb565(fr, fg, fb_), b = rgb565(br, bg, bb);
-    clut[i]  = ((uint32_t)b << 16) | f;
-    clut2[i] = ((uint32_t)f << 16) | b;
-    clut4[i] = ((uint32_t)rgb444(br, bg, bb) << 16) | rgb444(fr, fg, fb_);
+    clut[i]  = ((uint32_t)f << 16) | b;   /* {background, foreground} */
+    clut2[i] = ((uint32_t)b << 16) | f;
+    clut4[i] = ((uint32_t)rgb444(fr, fg, fb_) << 16) | rgb444(br, bg, bb);
   }
 }
 
@@ -115,7 +115,7 @@ void border(volatile uint8_t *mem)
     }
 
   for (i = 0; i < 16; i++)
-    clut[i] = i < 6 ? fg[i] : 0;    /* background black */
+    clut[i] = i < 6 ? (uint32_t)fg[i] << 16 : 0;   /* background black */
 }
 
 /* ------------------------------------------------------------------ */

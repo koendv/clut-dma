@@ -16,7 +16,7 @@
     idx  = the nibble of the tile in the tile map (0 without a map, and for
            the tiles of the panel below the screen)
     word = clut[idx][code >> 1]
-    pix  = code odd: word bits 15:0, even: bits 31:16
+    pix  = code odd: word bits 31:16, even: bits 15:0
   Without a clut: a gray ramp, black to white.
 */
 
@@ -24,7 +24,7 @@
 #include "u8x8_clut_driver.h"
 
 /* the gray ramp: codes 0, 1, 2, 3 are 0x000, 0x555, 0xaaa, 0xfff */
-static const uint32_t u8x8_clut_gray444[2] = { 0x00000555UL, 0x0AAA0FFFUL };
+static const uint32_t u8x8_clut_gray444[2] = { 0x05550000UL, 0x0FFF0AAAUL };
 
 void u8x8_clut_set_native_bpp(u8x8_t *u8x8, uint8_t native_bpp)
 {
@@ -34,7 +34,7 @@ void u8x8_clut_set_native_bpp(u8x8_t *u8x8, uint8_t native_bpp)
 static uint16_t u8x8_clut_color(const uint32_t *entry, uint8_t code)
 {
   uint32_t word = entry[code >> 1];
-  return (uint16_t)((code & 1) ? word : word >> 16);
+  return (uint16_t)((code & 1) ? word >> 16 : word);
 }
 
 void u8x8_clut_stream_rgb444(u8x8_t *u8x8, const uint8_t *run_tile_ptr, uint8_t cnt, uint16_t first_tile_number)

@@ -32,7 +32,10 @@ A request is a rectangle that starts on a tile. A whole screen is one request. T
 - MAP_START and MAP_NIBBLE: the byte of the tile map with the entry of the first tile, and which nibble (0 low, 1 high).
 - If CTRL bit NO_MAP is set, there is no tile map: every tile has CLUT entry 0, and the engine reads no map.
   For a plain bitmap the CLUT is then one word, 64-byte aligned:
-  0x0000FFFF for white on black, 0xFFFF0000 for black on white, in every RGB format.
+  0xFFFF0000 for white on black, 0x0000FFFF for black on white, in every RGB format.
+- A CLUT entry is little endian: the halfwords {background, foreground}; at 2 bits per pixel {color 0, color 1, color 2, color 3}.
+  The pixel code is the index of the color.
+  This is the alternative wiring of the publication, section 6: the published text has the foreground in the low half.
 - LINE_STRIDE: the bitmap bytes from a line to the next.
   In row layout from a pixel row to the next (the tiles per row).
   In vertical layout from a tile row to the next (8 × the tiles per row).

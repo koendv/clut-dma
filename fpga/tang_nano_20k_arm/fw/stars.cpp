@@ -44,7 +44,7 @@ public:
   }
 
   /* clut entry idx: foreground and background, in the format of the display */
-  void setClut(uint8_t idx, uint16_t fg, uint16_t bg) { clut_[idx] = (uint32_t)bg << 16 | fg; }
+  void setClut(uint8_t idx, uint16_t fg, uint16_t bg) { clut_[idx] = (uint32_t)fg << 16 | bg; }
 
 private:
   uint8_t *map_;

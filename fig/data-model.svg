@@ -113,12 +113,12 @@
 <text x="226" y="127" font-size="8" text-anchor="middle" fill="#555">0</text>
 <rect x="232" y="92" width="12" height="24" fill="none" stroke="#999" stroke-width="0.6"/>
 <rect x="244" y="92" width="12" height="24" fill="none" stroke="#999" stroke-width="0.6"/>
-<rect x="256" y="92" width="40" height="24" fill="#0000ff" stroke="#222" stroke-width="0.8"/>
-<rect x="296" y="92" width="40" height="24" fill="#ffff00" stroke="#222" stroke-width="0.8"/>
-<text x="276" y="107.5" font-size="8" text-anchor="middle" fill="#fff" font-family="DejaVu Sans Mono, monospace">001F</text>
-<text x="316" y="107.5" font-size="8" text-anchor="middle" font-family="DejaVu Sans Mono, monospace">FFE0</text>
-<text x="276" y="127" font-size="8" text-anchor="middle">bg</text>
-<text x="316" y="127" font-size="8" text-anchor="middle">fg</text>
+<rect x="256" y="92" width="40" height="24" fill="#ffff00" stroke="#222" stroke-width="0.8"/>
+<rect x="296" y="92" width="40" height="24" fill="#0000ff" stroke="#222" stroke-width="0.8"/>
+<text x="276" y="107.5" font-size="8" text-anchor="middle" font-family="DejaVu Sans Mono, monospace">FFE0</text>
+<text x="316" y="107.5" font-size="8" text-anchor="middle" fill="#fff" font-family="DejaVu Sans Mono, monospace">001F</text>
+<text x="276" y="127" font-size="8" text-anchor="middle">fg</text>
+<text x="316" y="127" font-size="8" text-anchor="middle">bg</text>
 <rect x="336" y="92" width="12" height="24" fill="none" stroke="#999" stroke-width="0.6"/>
 <rect x="348" y="92" width="12" height="24" fill="none" stroke="#999" stroke-width="0.6"/>
 <rect x="360" y="92" width="12" height="24" fill="none" stroke="#999" stroke-width="0.6"/>

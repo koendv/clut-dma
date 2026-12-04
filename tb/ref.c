@@ -39,12 +39,16 @@
   layout. u8g2 has no 2 bpp; the expected bytes come from the model in
   request2(): a byte is 4 pixels, the leftmost in bits 7:6; a pixel is a
   code c of 2 bits; clut entry of 64 bits at clut + 8 * idx, c selects
-  word c >> 1, bits 15:0 when c is odd, bits 31:16 when even (word 0 as
-  the 1-bit clut word). What the 4 colors mean is up to the software that
+  word c >> 1, bits 31:16 when c is odd, bits 15:0 when even: the color of
+  code c is the halfword at clut + 8 * idx + 2 * c (word 0 as the 1-bit
+  clut word). What the 4 colors mean is up to the software that
   fills the clut. two checks of the model itself: a 2 bpp bitmap with the
   high bits 0 gives the bytes of u8g2 for the same 1-bit bitmap and word 0
   of the clut, and the byte 0x1b (codes 0 1 2 3) gives the four colors in
   code order (variant 15 of the publication).
+  A clut word: code 0, the background, in bits 15:0; code 1, the
+  foreground, in bits 31:16. At 2 bpp an entry is two words: the color
+  of code c is the halfword at clut + 8 * idx + 2 * c.
   memory reads: 2 clut words when the index changes, a bitmap word holds 2
   tiles of a pixel row.
   "lvgl": as "bpp2" without the vertical layout, for clut_dma with VERT = 0.
@@ -325,15 +329,7 @@ static void random_request(int vert, int fmt)
 */
 static uint16_t color2(uint32_t clut, int idx, int code)
 {
-  uint32_t e = clut + 8 * (uint32_t)idx;
-
-  switch ( code )
-  {
-    case 0:  return rd16(e + 2);    /* word 0 bits 31:16 */
-    case 1:  return rd16(e);        /* word 0 bits 15:0 */
-    case 2:  return rd16(e + 6);    /* word 1 bits 31:16 */
-    default: return rd16(e + 4);    /* word 1 bits 15:0 */
-  }
+  return rd16(clut + 8 * (uint32_t)idx + 2 * (uint32_t)code);   /* halfword c of the entry */
 }
 
 static void request2(int fmt, int tile_cols, int tx, int ty, int w, int h, uint32_t fb, uint32_t map, uint32_t clut)
@@ -433,18 +429,19 @@ static void fill_memory2(void)
 {
   int i, x, y;
 
+  /* random colors, in each word first bits 31:16, then bits 15:0 */
   for ( i = 0; i < 128; i += 2 )
-    wr16(CLUT_D + i, (uint16_t)rnd());
+    wr16(CLUT_D + (i ^ 2), (uint16_t)rnd());
   for ( i = 0; i < 16; i++ )
   {
     wr16(CLUT_E + 8 * i, rd16(CLUT_A + 4 * i));
     wr16(CLUT_E + 8 * i + 2, rd16(CLUT_A + 4 * i + 2));
-    wr16(CLUT_E + 8 * i + 4, (uint16_t)rnd());
-    wr16(CLUT_E + 8 * i + 6, (uint16_t)rnd());
-    wr16(CLUT_F + 8 * i, 0xaaaa);
-    wr16(CLUT_F + 8 * i + 2, 0xbbbb);
-    wr16(CLUT_F + 8 * i + 4, 0xcccc);
-    wr16(CLUT_F + 8 * i + 6, 0xdddd);
+    wr16(CLUT_E + 8 * i + 6, (uint16_t)rnd());   /* code 3 */
+    wr16(CLUT_E + 8 * i + 4, (uint16_t)rnd());   /* code 2 */
+    wr16(CLUT_F + 8 * i, 0xbbbb);
+    wr16(CLUT_F + 8 * i + 2, 0xaaaa);
+    wr16(CLUT_F + 8 * i + 4, 0xdddd);
+    wr16(CLUT_F + 8 * i + 6, 0xcccc);
   }
   for ( i = 0; i < 480; i++ )
     mem[FB_F + i] = 0x1b;
@@ -553,11 +550,13 @@ static void fill_memory(void)
 
   for ( i = 0; i < 16; i++ )
   {
-    /* random 16-bit, also in the upper bits that rgb444 ignores */
-    wr16(CLUT_A + 4 * i, (uint16_t)rnd());
+    /* random 16-bit, also in the upper bits that rgb444 ignores. each
+       entry: first the foreground, bits 31:16, then the background, bits
+       15:0 */
     wr16(CLUT_A + 4 * i + 2, (uint16_t)rnd());
-    wr16(CLUT_B + 4 * i, vga[15 - i]);
-    wr16(CLUT_B + 4 * i + 2, vga[i]);
+    wr16(CLUT_A + 4 * i, (uint16_t)rnd());
+    wr16(CLUT_B + 4 * i + 2, vga[15 - i]);
+    wr16(CLUT_B + 4 * i, vga[i]);
   }
   for ( i = 0; i < MAX_TILES / 2; i++ )
   {
@@ -603,7 +602,7 @@ static int fabric_main(void)
   for ( i = 0; i < (FAB_COLS * FAB_ROWS + 1) / 2; i++ )
     mem[FAB_MAP + i] = (uint8_t)rnd();
   for ( i = 0; i < 16 * 4; i++ )
-    mem[FAB_CLUT + i] = (uint8_t)rnd();
+    mem[FAB_CLUT + (i ^ 2)] = (uint8_t)rnd();   /* in each word first bits 31:16, then bits 15:0 */
   if ( !open_files(FAB_SIZE) )
     return 1;
 

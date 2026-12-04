@@ -10,7 +10,7 @@ of clut_dma, 2 bits per pixel:
   idx  = map nibble t
   code = (FB[y*LINE_STRIDE + x/4] >> (6 - 2*(x%4))) & 3
   word = CLUT[2*idx + (code >> 1)]
-  pix  = (code & 1) ? word[15:0] : word[31:16]
+  pix  = (code & 1) ? word[31:16] : word[15:0]
 
 The 40 rows of the 240x280 panel below the screen: black.
 
@@ -46,7 +46,7 @@ def main():
                 idx = (tmap[t // 2] >> (4 * (t & 1))) & 15
                 code = (fb[y * STRIDE + x // 4] >> (6 - 2 * (x % 4))) & 3
                 word = clut[2 * idx + (code >> 1)]
-                pix = word & 0xFFFF if code & 1 else word >> 16
+                pix = word >> 16 if code & 1 else word & 0xFFFF
                 want = (ext4(pix >> 8 & 15), ext4(pix >> 4 & 15), ext4(pix & 15))
             else:
                 want = (0, 0, 0)

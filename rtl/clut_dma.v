@@ -17,8 +17,10 @@
 //   map     tile clut map: 4-bit clut index per 8x8 tile, two per byte, the
 //           even tile in the low nibble. the map has as many tiles per tile
 //           row as the bitmap.
-//   CLUT    16 entries of 32 bits: foreground in bits 15:0, background in
-//           bits 31:16. rgb565, or rgb444 in bits 11:0. 64-byte aligned.
+//   CLUT    16 entries of 32 bits: background in bits 15:0, foreground in
+//           bits 31:16; the pixel bit selects the halfword. little endian,
+//           an entry is the halfwords {background, foreground}. rgb565, or
+//           rgb444 in bits 11:0. 64-byte aligned.
 //
 // Request: a rectangle of W by H pixels, top left on a tile boundary. The cpu
 // writes
@@ -82,15 +84,17 @@
 //           bit 0 is ignored. LINE_STRIDE: 2 * TILE_COLS; the map steps
 //           LINE_STRIDE / 2 entries per tile row.
 //   pixel   a code c of 2 bits selects one of the 4 colors of its clut
-//           entry: word c >> 1 of the entry, bits 15:0 when c is odd, bits
-//           31:16 when c is even. The software that fills the clut decides
-//           what the 4 colors are; e.g. c the coverage, 0 background, 1 and
-//           2 a third and two thirds of the way, 3 foreground.
+//           entry: word c >> 1 of the entry, bits 31:16 when c is odd, bits
+//           15:0 when c is even: little endian, an entry is the halfwords
+//           {color 0, color 1, color 2, color 3}. The software that fills
+//           the clut decides what the 4 colors are; e.g. c the coverage, 0
+//           background, 1 and 2 a third and two thirds of the way, 3
+//           foreground.
 //   CLUT    16 entries of 64 bits, 128-byte aligned (bit 6 ignored), entry
-//           at CLUT + 8 * idx: word 0 the colors of codes 1 (bits 15:0) and
-//           0 (bits 31:16), the same word as the 1-bit clut word with its
-//           foreground and background; word 1 the colors of codes 3 (bits
-//           15:0) and 2 (bits 31:16). the word address {CLUT[31:7], idx,
+//           at CLUT + 8 * idx: word 0 the colors of codes 0 (bits 15:0) and
+//           1 (bits 31:16), the same word as the 1-bit clut word with its
+//           background and foreground; word 1 the colors of codes 2 (bits
+//           15:0) and 3 (bits 31:16). the word address {CLUT[31:7], idx,
 //           high bit of the code, 00}, no adder; the low bit selects the
 //           halfword.
 //   reads   2 clut words when the index changes (CACHE = 0: every tile).
@@ -199,7 +203,7 @@ module clut_dma #(
   reg [2:0]  row;      // pixel row in the tile row
   reg [31:0] map_word; // last map word
   reg [31:0] fb_word;  // last bitmap word
-  reg [3:0]  idx;      // clut index of the colors in h_fg, h_bg
+  reg [3:0]  idx;      // clut index of the colors in h_color0 .. h_color3
   reg        clut_valid;
   // vertical: word of the tile being read, and bit r of each byte read so far
   reg        wcnt;
@@ -207,14 +211,15 @@ module clut_dma #(
 
   // handoff register, from fetch to output
   reg [8:0]  h_sh;    // pixels, leftmost in bit 0, sentinel above the last pixel
-  reg [15:0] h_fg, h_bg;
+  reg [15:0] h_color0, h_color1;  // word 0 of the clut entry: colors of codes 0, 1
   reg [7:0]  h_hi;    // 2 bpp: the high bits of the pixels, leftmost in bit 0
-  reg [15:0] h_f1, h_b1;  // 2 bpp: word 1 of the clut entry, bits 15:0 and 31:16
+  reg [15:0] h_color2, h_color3;  // 2 bpp: word 1, the colors of codes 2, 3
   reg        h_valid;
 
-  // output
-  reg [15:0] fg, bg;
-  reg [15:0] f1, b1;  // 2 bpp: word 1, the colors of codes 3 and 2
+  // output: the color of code c is color<c>; 1 bpp: color0 background,
+  // color1 foreground
+  reg [15:0] color0, color1;
+  reg [15:0] color2, color3;  // 2 bpp: word 1
   reg [8:0]  sh;      // pixels, leftmost in bit 0, sentinel above. empty: 9'd1
   reg [7:0]  sh_hi;   // 2 bpp: the high bits, in step with sh
   reg [2:0]  bsel;    // byte of the pixel (pair), one-hot
@@ -303,11 +308,12 @@ module clut_dma #(
   wire [8:0]  px_sh   = ({ 1'b0, px } & px_mask) | (9'd1 << npx);
   wire [7:0]  px_hi   = bpp2 ? hi2 & px_mask[7:0] : 8'd0;
 
-  // color select: the low bit the halfword (fg: bits 15:0, bg: 31:16), the
-  // high bit word 1 of the clut entry (2 bpp)
-  wire [15:0] pix0 = sh_hi[0] ? (sh[0] ? f1 : b1) : (sh[0] ? fg : bg);
-  wire [11:0] pix1 = sh_hi[1] ? (sh[1] ? f1[11:0] : b1[11:0])
-                              : (sh[1] ? fg[11:0] : bg[11:0]);   // rgb444 only
+  // color select: the code of the pixel is the index of its color; the high
+  // bit selects the word (2 bpp), the low bit the halfword (0: bits 15:0,
+  // 1: bits 31:16)
+  wire [15:0] pix0 = sh_hi[0] ? (sh[0] ? color3 : color2) : (sh[0] ? color1 : color0);
+  wire [11:0] pix1 = sh_hi[1] ? (sh[1] ? color3[11:0] : color2[11:0])
+                              : (sh[1] ? color1[11:0] : color0[11:0]);   // rgb444 only
 
   // shift registers after this pixel (pair)
   wire [8:0] sh_next    = (fmt == F_RGB444) ? (sh >> 2) : (sh >> 1);
@@ -432,13 +438,13 @@ module clut_dma #(
   // skid buffer has room. after the last byte of a pixel (pair): shift.
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      fg <= 0; bg <= 0; f1 <= 0; b1 <= 0;
+      color0 <= 0; color1 <= 0; color2 <= 0; color3 <= 0;
       sh <= 9'd1; sh_hi <= 0; bsel <= 3'b001;
     end else if (take) begin
-      fg    <= h_fg;
-      bg    <= h_bg;
-      f1    <= h_f1;
-      b1    <= h_b1;
+      color0 <= h_color0;
+      color1 <= h_color1;
+      color2 <= h_color2;
+      color3 <= h_color3;
       sh    <= h_sh;
       sh_hi <= h_hi;
       bsel  <= 3'b001;
@@ -462,8 +468,8 @@ module clut_dma #(
       c <= 0; row <= 0;
       map_word <= 0; fb_word <= 0; idx <= 0; clut_valid <= 0;
       wcnt <= 0; vacc <= 0;
-      h_sh <= 0; h_fg <= 0; h_bg <= 0;
-      h_hi <= 0; h_f1 <= 0; h_b1 <= 0;
+      h_sh <= 0; h_color0 <= 0; h_color1 <= 0;
+      h_hi <= 0; h_color2 <= 0; h_color3 <= 0;
     end else begin
 
       if (reg_wr && reg_addr == 3'd1 && reg_wdata[1])
@@ -533,8 +539,8 @@ module clut_dma #(
         // word 0 of the clut entry. 2 bpp: then word 1, the next word
         S_CLUT:
           if (rd_ack) begin
-            h_fg       <= rd_data[15:0];
-            h_bg       <= rd_data[31:16];
+            h_color0   <= rd_data[15:0];
+            h_color1   <= rd_data[31:16];
             clut_valid <= 1;
             if (bpp2) begin
               rd_addr <= { rd_addr[31:3], 1'b1, 2'b00 };
@@ -550,8 +556,8 @@ module clut_dma #(
 
         S_CLUT1:
           if (rd_ack) begin
-            h_f1 <= rd_data[15:0];
-            h_b1 <= rd_data[31:16];
+            h_color2 <= rd_data[15:0];
+            h_color3 <= rd_data[31:16];
             if (need_fb) begin
               rd_addr <= { fb_rd[31:2], 2'b00 };
               state   <= S_FB;

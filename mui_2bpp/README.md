@@ -41,8 +41,8 @@ Boxes and frames are drawn only for the bar fields of mui.
 Row layout: a pixel row is `U8G2_LINE_STRIDE` = 2 × tile columns bytes, 4
 pixels to a byte, the leftmost in bits 7:6. A pixel is 0 background, 1 a
 third, 2 two thirds, 3 foreground. A clut entry is two 32-bit words, as
-clut_dma reads them: code c in entry i is word `clut[i][c >> 1]`, bits 15:0
-when c is odd, 31:16 when even.
+clut_dma reads them: code c in entry i is halfword c of the entry, word
+`clut[i][c >> 1]`, bits 31:16 when c is odd, 15:0 when even.
 
 The codes are the coverage. The engine itself only selects a word and a
 halfword of the clut entry; the clut gives the codes their colors.
