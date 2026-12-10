@@ -1,6 +1,6 @@
 # clut-dma
 
-Color for a 1 bpp frame buffer, in hardware. A simple graphics engine for microcontrollers.
+Color for a 1 bpp and 2 bpp frame buffer, in hardware. A simple graphics engine for microcontrollers.
 
 [![Soldering station demo](fig/video-solder.png)](https://github.com/user-attachments/assets/d9fa294f-a89f-43bc-a5d2-24bb9b5f8a9a)
 
@@ -130,3 +130,4 @@ The same color expansion in software, without the DMA engine:
 
 - [u8g2, branch clut](https://github.com/koendv/u8g2/tree/clut): u8g2 with color drivers for ST7789, ILI9341 and GC9A01 displays, for Arduino.
 - [micropython-u8g2](https://github.com/koendv/micropython-u8g2): u8g2 graphics and mui menus for MicroPython, with the same color drivers.
+- [minimal-ui](https://github.com/koendv/minimal-ui): anti-aliased colour menus for microcontrollers.
