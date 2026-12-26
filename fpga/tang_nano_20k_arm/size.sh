@@ -17,7 +17,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 out="$repo/build/size"
-GWPATH=${GWPATH:-/opt/Gowin_V1.9.12.02_SP2}
+GWPATH=${GWPATH:-/opt/Gowin_V1.9.12.04}
 
 # a copy of the design, with a stub in place for cpu and nodma
 build() {

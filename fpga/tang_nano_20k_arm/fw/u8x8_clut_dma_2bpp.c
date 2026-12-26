@@ -3,7 +3,7 @@
 
 /*
   u8x8_clut_dma_2bpp.c: u8x8_clut_stream_rgb444() of mui_2bpp with clut_dma,
-  2 bits per pixel (CTRL BPP2): the place of mui_2bpp/src/u8x8_clut_2bpp.c,
+  2 bits per pixel (CTRL DEPTH 1): the place of mui_2bpp/src/u8x8_clut_2bpp.c,
   which expands the colors in the cpu. The u8x8 ST7789 driver sets the
   window of a run of tiles of a tile row and calls this function; clut_dma
   reads the bitmap, the tile map and the clut and sends the pixels.
@@ -24,7 +24,7 @@
 
 void u8x8_clut_stream_rgb444(u8x8_t *u8x8, const uint8_t *run_tile_ptr, uint8_t cnt, uint16_t first_tile_number)
 {
-  uint32_t ctrl = DMA_FORMAT(DMA_RGB444) | DMA_BPP2 | DMA_START;
+  uint32_t ctrl = DMA_FORMAT(DMA_RGB444) | DMA_DEPTH(1) | DMA_START;
 
   while (SPI_STATUS & 1)         /* RAMWR sent */
     ;

@@ -1,0 +1,6 @@
+# build output
+*.elf
+*.map
+lib-rv/
+obj-rv/
+obj-mui2bpp/

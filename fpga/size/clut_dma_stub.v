@@ -7,7 +7,7 @@
 
 module clut_dma #(
   parameter CACHE = 1,
-  parameter BPP2  = 0
+  parameter VERT  = 1
 ) (
   input         clk,
   input         rst_n,

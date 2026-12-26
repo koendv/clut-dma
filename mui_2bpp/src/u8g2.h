@@ -15,7 +15,7 @@
              by the compiler, gamma 2.2, and set once, at the start
   Boxes and frames are drawn only for the bar fields of mui.
 
-  Frame buffer, as read by clut_dma with CTRL BPP2:
+  Frame buffer, as read by clut_dma with CTRL DEPTH 1:
     row layout, a pixel row is U8G2_LINE_STRIDE bytes, 4 pixels to a byte,
     the leftmost in bits 7:6. Pixel codes: 0 background, 1 a third, 2 two
     thirds, 3 foreground. A glyph pixel takes the larger of its level and

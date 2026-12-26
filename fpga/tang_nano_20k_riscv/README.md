@@ -20,7 +20,7 @@ Gowin GoRV32 (based on VexRiscv, no caches) at 24 MHz, with 32 KiB On-Chip RAM f
 clut_dma reads from On-Chip RAM through the AHB master port of GoRV32, with `rtl/ahb_rd_master.v`; the CPU and clut_dma share that RAM.
 `rtl/clut_fabric_ahb.v` connects clut_dma and spi_lcd to the three ports.
 The clut_dma interrupt is on EXT_INT[0].
-clut_dma is built with the parameter BPP2, also 2 bits per pixel: logic 8,905 of 20,736 (43 %, 8,810 without), hclk 24 MHz, Fmax 27.6 MHz.
+clut_dma with 1, 2, 4 and 8 bits per pixel: logic 8,969 of 20,736 (43 %), hclk 24 MHz, Fmax 28.2 MHz.
 
 The firmware is loaded into On-Chip RAM over JTAG and started at 0x40000000 (`openocd`, `rv.cfg`, standard RISC-V debug 0.13).
 
@@ -28,10 +28,11 @@ The firmware is loaded into On-Chip RAM over JTAG and started at 0x40000000 (`op
 
 These are limits of the soft core on this FPGA, not of clut_dma:
 
-- Clock: GoRV32 reaches about 35 MHz on the GW2AR-18, so 50 and 48 MHz do not close timing.
+- Clock: GoRV32 reaches about 30 MHz on the GW2AR-18 (29.8 MHz, the longest path inside the IP, from its APB bridge through its instruction fetch to its SPI flash controller), so 50 and 48 MHz do not close timing.
   The build runs at 24 MHz (27 MHz × 8 / 9) and the SPI at 12 MHz; a whole screen in RGB444 takes about twice as long as on the ARM build.
-- RAM: the 64 KB On-Chip RAM configuration of GoRV32 is faulty: a byte store at times lands one word (4 bytes) further.
-  The 32 KB configuration is correct, so program, data and frame buffer share 32 KiB.
+- RAM: a store by GoRV32 to its On-Chip RAM can change a bit of a word stored a moment before, in the 64 KB and in the 32 KB configuration.
+  This build, 32 KB, one run of byte, halfword and word stores over six seeds: 2,147 wrong bytes in the upper 16 KiB, 2,585 in the lower (minimal-ui's `gorv32-ram-fault/`, `btest16`).
+  Program, data and frame buffer share these 32 KiB. The [build with fbmem](../tang_nano_20k_riscv_fbmem/README.md) stores nothing in the On-Chip RAM.
 - The firmware uses compressed instructions (rv32imc); with them, the graphics and mui demos fit in 32 KiB, and the mui_2bpp menu with a page buffer.
 
 ## Wiring
@@ -61,7 +62,7 @@ The probe takes its GND and VTref from J5 pin 15 (GND) and pin 16 (3V3).
 
 Besides the [common requirements](../../rtl/README.md#requirements):
 
-- Gowin EDA (tested V1.9.12.02 SP2, `/opt/Gowin_V1.9.12.02_SP2`, or
+- Gowin EDA (tested V1.9.12.04, `/opt/Gowin_V1.9.12.04`, or
   `make GWPATH=...`) for the bitstream. GoRV32 is Gowin IP and is not
   included: in the Gowin IDE, open the project `tang_nano_20k_riscv.gprj`;
   in the IP Core Generator, load `src/gowin_gorv32/gowin_gorv32.ipc` and
@@ -125,13 +126,13 @@ CPU time for sending: as on the [ARM build](../tang_nano_20k_arm/README.md#solde
 
 | variant | RAM for the display, b/w / color | per frame, b/w / color | CPU time for sending, color |
 |---|---|---|---|
-| software, 2 rows | 488 / 1,072 bytes | 236.1 / 244.8 ms | 140.6 ms, busy |
+| software, 2 rows | 488 / 1,072 bytes | 236.1 / 241.1 ms | 140.6 ms, busy |
 | 1 row | 248 / 832 bytes | 242.3 / 242.7 ms | 70.1 ms |
 | 2 rows | 488 / 1,072 bytes | 170.2 / 170.7 ms | 70.1 ms |
 | full screen | 8,408 / 8,992 bytes | 110.2 / 109.9 ms | 70.1 ms |
 
 - On this slow CPU, software expands the colors slower than the SPI sends them: 141 ms of CPU time against 70 ms with clut_dma (67 ms of SPI, and the window commands of the 35 tile rows).
-  With clut_dma a frame takes 171 instead of 245 ms.
+  With clut_dma a frame takes 171 instead of 241 ms.
 - Color costs RAM, not time, as on the ARM build.
 - The drawing time varies by a few ms with what is on the screen; the figures are from one run.
 - The stack has the rest of the RAM; the linker keeps at least 1 KiB free (`rv.ld`). The highest stack measured: 504 bytes with clut_dma, 788 with `USE_CLUT_DMA=0`, both with the menu.
@@ -147,11 +148,11 @@ RAM for the display: the buffer, the tile map and the CLUT.
 
 | variant | RAM for the display | per screen | program in On-Chip RAM |
 |---|---|---|---|
-| software | 2,498 bytes | 169.6 ms | 27,300 bytes |
-| clut_dma | 2,498 bytes | 85.5 ms | 26,988 bytes |
+| software | 2,498 bytes | 172.3 ms | 28,604 bytes |
+| clut_dma | 2,498 bytes | 89.7 ms | 28,300 bytes |
 
 - Sending a whole screen: 86,400 bytes of pixels, 57.6 ms at 12 MHz. With clut_dma the rest is drawing, 8 pages. A focus change draws and sends only the tile rows of the two fields: the next field is 8 tile rows, two pages.
-- A focus change to the next field: 8 tile rows, 24.9 ms (`make -B mui2bpp STATS=1`, key `f`, as in the ARM build).
+- A focus change to the next field: 8 tile rows, 26.7 ms (`make -B mui2bpp STATS=1`, key `f`, as in the ARM build).
 - A select in a field, as a checkbox, or entering and leaving edit mode: only the tile rows of the field, 4 tile rows, 15.4 ms for a checkbox, 20.1 ms for the baud rate (`STATS=1`).
 - The program: code, data and variables; the stack has the rest of the 32 KiB, at least 1 KiB (`rv.ld`).
 - RAM and stack of the menu, measured on both boards: [mui_2bpp](../../mui_2bpp/README.md#ram).

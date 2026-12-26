@@ -8,7 +8,7 @@
     mem.hex    fbmem at the start, 4096 words of 32 bits: zero
     steps.txt  c XX, d XX: the bytes of the u8x8 driver; with USE_CLUT_DMA
                m word value: the fbmem words that changed, and r ...: a
-               request with BPP2 for each tile row; without it the cpu
+               request with DEPTH 1 for each tile row; without it the cpu
                expands the colors (mui_2bpp/src/u8x8_clut_2bpp.c) and the
                pixels are d steps. f: the end of a screen.
     names.txt  the key of each screen
@@ -23,7 +23,7 @@
 #define FBMEM 0x80000000u         /* the cpu address of fbmem */
 #define FMT_RGB444 1u
 #define FMT_NOMAP  8u
-#define FMT_BPP2   16u
+#define FMT_2BPP   16u        /* bits 5:4 the depth, 1: 2 bpp */
 
 static uint8_t mem[16384], prev[16384];
 static FILE *f, *n;
@@ -72,7 +72,7 @@ static void sync_mem(void)
    window the driver sent; the pointers into mem[] as fbmem addresses */
 void u8x8_clut_stream_rgb444(u8x8_t *u8x8, const uint8_t *run_tile_ptr, uint8_t cnt, uint16_t first_tile_number)
 {
-  unsigned fmt = FMT_RGB444 | FMT_BPP2, map = 0;
+  unsigned fmt = FMT_RGB444 | FMT_2BPP, map = 0;
 
   if (u8x8->tile_clut_map && first_tile_number < U8G2_TILE_COLS * U8G2_TILE_ROWS)
     map = FBMEM + (unsigned)(u8x8->tile_clut_map - mem) + first_tile_number / 2u;

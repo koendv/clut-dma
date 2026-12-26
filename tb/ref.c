@@ -34,8 +34,8 @@
   of clut_fabric. tests.txt: format tile_cols first w h fb_start. expected.txt:
   the spi bytes with d/c, "c 2a" a command, "d 00" data: the display window
   commands and the pixels.
-  "bpp2": the tests above, then requests in 2 bits per pixel (clut_dma
-  parameter BPP2, CTRL bit 6; bit 4 of the format in tests.txt), horizontal
+  "bpp2": the tests above, then requests in 2 bits per pixel (CTRL DEPTH
+  1; bits 5:4 of the format in tests.txt), horizontal
   layout. u8g2 has no 2 bpp; the expected bytes come from the model in
   request2(): a byte is 4 pixels, the leftmost in bits 7:6; a pixel is a
   code c of 2 bits; clut entry of 64 bits at clut + 8 * idx, c selects
@@ -54,6 +54,28 @@
   "lvgl": as "bpp2" without the vertical layout, for clut_dma with VERT = 0.
   "bmeasure": as "measure", in 2 bits per pixel: whole 240x240 screens, a
   random bitmap of 14,400 bytes at FB_D, MAP_A, CLUT_D.
+  "bpp48": the tests of "bpp2", then requests in 4 and 8 bits per pixel
+  (CTRL DEPTH, bits 7:6, 2 and 3; bits 5:4 of the format in tests.txt),
+  horizontal layout, no tile map (NO_MAP ignored). The expected bytes come
+  from the model in request48(): at 4 bpp a byte is 2 pixels, the first
+  pixel in the high nibble; at 8 bpp a byte is a pixel; a pixel is a CLUT
+  index i, its color the halfword at clut + 2 * i (little endian: index 2k
+  in bits 15:0 of word k, 2k + 1 in bits 31:16); RGB444 the low 12 bits.
+  A pixel row is 4 * tile_cols bytes at 4 bpp, 8 * tile_cols at 8 bpp
+  (LINE_STRIDE); FB_START the first tile, on a whole word. The CLUT is
+  aligned to its size rounded up to a power of two, at least 64 bytes.
+  Two checks of the model itself: known colors in index order (CLUT_I), and
+  a 2 bpp request without map gives the same bytes as the same codes as
+  4 bpp and as 8 bpp pixels (the color of code c is then the halfword c of
+  the CLUT in both).
+  memory reads: a bitmap word per tile and pixel row at 4 bpp, at 8 bpp a
+  word per 4 pixels of a tile that the request covers; a CLUT word when the
+  pixel's word (index >> 1) is not the one kept, one word kept over the
+  request.
+  "lvgl48": as "bpp48" without the vertical layout, for clut_dma with VERT = 0.
+  "measure48": 4 and 8 bpp only, for the spi underrun measurement: a
+  240x240 screen at 4 bpp, 240x120 at 8 bpp, a random bitmap of 28,800 bytes
+  at FB_M, CLUT_H (every pixel likely another CLUT word).
 */
 
 #include <stdio.h>
@@ -87,6 +109,17 @@
 #define FB_D   0x9000   /* random, 16 * MAX_TILES2 bytes */
 #define FB_E   0xB800   /* FB_A, 30 tiles wide and 240 rows, in 2 bpp with the high bits 0 */
 #define MAX_TILES2 600
+
+/* 4 and 8 bpp ("bpp48", "lvgl48"), filled only in those modes */
+#define FB_K4  0x3600   /* 64x16 at 4 bpp: the 2 bpp codes of FB_D, 512 bytes */
+#define FB_K8  0x3800   /* 64x16 at 8 bpp: the same codes, 1 kbyte */
+#define FB_L   0x3C00   /* 64x16 at 8 bpp, random indices 0..63, 1 kbyte */
+#define CLUT_H 0xF200   /* 256 random colors, 512 bytes */
+#define CLUT_G 0xF440   /* 16 random colors, 32 bytes: 64-aligned, not 128 */
+#define CLUT_J 0xF480   /* 64 random colors, 128 bytes: 128-aligned, not 256 */
+#define CLUT_I 0xF600   /* color of index i: 0x0101 * i */
+#define FB_G   0xF800   /* 1 kbyte: byte k is k mod 256 */
+#define FB_M   0x4000   /* "measure48": random, 28,800 bytes */
 
 /* fabric: 240x280, 30x35 tiles, in 16 kbyte */
 #define FAB_SIZE   0x4000
@@ -540,6 +573,244 @@ static int tests2(void)
   return 1;
 }
 
+/*
+  4 and 8 bpp, horizontal layout, no map: rectangle of w by h pixels, top
+  left at tile (tx, ty); tile_cols tiles per tile row, bpp * tile_cols
+  bitmap bytes per pixel row
+*/
+static int pixel48(int bpp, uint32_t row, int x)
+{
+  if ( bpp == 8 )
+    return mem[row + x];
+  return (mem[row + x / 2] >> (x % 2 ? 0 : 4)) & 15;   /* the first pixel in the high nibble */
+}
+
+static void request48(int fmt, int bpp, int tile_cols, int tx, int ty, int w, int h, uint32_t fb, uint32_t clut)
+{
+  int first = ty * tile_cols + tx;
+  int stride = bpp * tile_cols;
+  uint32_t fb_start = fb + 8 * ty * stride + bpp * tx;   /* the first tile */
+  int fmt_v = fmt | (no_map << 3) | ((bpp == 8 ? 3 : 2) << 4);
+  int n = (w + 7) / 8;
+  int x, y, c;
+
+  if ( !quiet )
+  {
+    fprintf(tests, "%x %x %x %x %x %x %x %x\n", fmt_v, tile_cols, first, w, h, fb_start, MAP_A, clut);
+    fprintf(expected, "# %d %d %d %d %d %d\n", tnum++, fmt_v, tile_cols, first, w, h);
+  }
+
+  /* memory reads of clut_dma: the bitmap words of each tile and pixel row
+     the request covers, a CLUT word when the pixel's word is not the one
+     kept */
+  {
+    int nreads = 0, valid = 0, last_word = 0;
+
+    for ( y = 0; y < h && w > 0; y++ )
+    {
+      for ( c = 0; c < n; c++ )
+      {
+        int px = w - 8 * c < 8 ? w - 8 * c : 8;   /* pixels of the tile in the request */
+        nreads += bpp == 8 && px > 4 ? 2 : 1;
+      }
+      for ( x = 0; x < w; x++ )
+      {
+        int word = pixel48(bpp, fb_start + y * stride, x) >> 1;
+
+        if ( !valid || word != last_word )
+          nreads++;
+        valid = 1;
+        last_word = word;
+      }
+    }
+    if ( !quiet )
+      fprintf(reads, "%d\n", nreads);
+  }
+
+  for ( y = 0; y < h && w > 0; y++ )
+    for ( x = 0; x < w; x++ )
+    {
+      uint32_t row = fb_start + y * stride;
+      uint16_t p = rd16(clut + 2 * (uint32_t)pixel48(bpp, row, x));
+
+      if ( fmt == F_RGB444 )
+      {
+        /* pixel pairs: 3 bytes, {p0[11:0], p1[11:0]} */
+        if ( x % 2 == 0 )
+          continue;
+        {
+          uint16_t p0 = rd16(clut + 2 * (uint32_t)pixel48(bpp, row, x - 1));
+
+          put_data((uint8_t)(p0 >> 4));
+          put_data((uint8_t)(((p0 & 0xf) << 4) | ((p >> 8) & 0xf)));
+          put_data((uint8_t)p);
+        }
+      }
+      else if ( fmt == F_RGB666 )
+        put_rgb666(p);
+      else
+      {
+        put_data((uint8_t)(p >> 8));
+        put_data((uint8_t)p);
+      }
+    }
+}
+
+/* random 4 or 8 bpp rectangle on a random display, in the 9,600 random bytes at FB_D. rgb444: even width */
+static void random_request48(int fmt, int bpp)
+{
+  int tile_cols = 1 + rnd() % 40;
+  int tile_rows = 9600 / (8 * bpp * tile_cols);
+  int tx, ty, w, h;
+
+  if ( tile_rows < 1 )
+  {
+    tile_cols = 9600 / (8 * bpp);
+    tile_rows = 1;
+  }
+  tx = rnd() % tile_cols;
+  ty = rnd() % tile_rows;
+  w = 1 + rnd() % ((tile_cols - tx) * 8);
+  h = 1 + rnd() % ((tile_rows - ty) * 8);
+
+  if ( fmt == F_RGB444 && (w & 1) )
+    w++;
+  request48(fmt, bpp, tile_cols, tx, ty, w, h, FB_D, CLUT_H);
+}
+
+/* the 4 and 8 bpp regions, after fill_memory2 */
+static void fill_memory48(void)
+{
+  int i, x, y;
+
+  for ( i = 0; i < 256; i++ )
+    wr16(CLUT_H + 2 * i, (uint16_t)rnd());
+  for ( i = 0; i < 16; i++ )
+    wr16(CLUT_G + 2 * i, (uint16_t)rnd());
+  for ( i = 0; i < 64; i++ )
+    wr16(CLUT_J + 2 * i, (uint16_t)rnd());
+  for ( i = 0; i < 256; i++ )
+    wr16(CLUT_I + 2 * i, (uint16_t)(0x0101 * i));
+  for ( i = 0; i < 1024; i++ )
+  {
+    mem[FB_G + i] = (uint8_t)i;
+    mem[FB_L + i] = (uint8_t)(rnd() & 63);
+  }
+  /* the codes of FB_D at 2 bpp (30 tiles a row, 60 bytes), pixels 0..63 of rows 0..15 */
+  for ( y = 0; y < 16; y++ )
+    for ( x = 0; x < 64; x++ )
+    {
+      int code = (mem[FB_D + 60 * y + x / 4] >> (6 - 2 * (x % 4))) & 3;
+
+      mem[FB_K4 + 32 * y + x / 2] |= (uint8_t)(code << (x % 2 ? 0 : 4));
+      mem[FB_K8 + 64 * y + x] = (uint8_t)code;
+    }
+}
+
+/* check of the model: known colors in index order */
+static int check_directed48(void)
+{
+  static const uint8_t want[8] = { 0x00, 0x00, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03 };
+  int ok;
+
+  quiet = 1;
+  capout = cap_a; ncapout = 0;
+  request48(F_RGB565, 8, 30, 0, 0, 4, 1, FB_G, CLUT_I);   /* bytes 00 01 02 03 */
+  ok = ncapout == 8 && memcmp(cap_a, want, 8) == 0;
+  capout = cap_a; ncapout = 0;
+  request48(F_RGB565, 4, 30, 0, 0, 4, 1, FB_G, CLUT_I);   /* bytes 00 01: pixels 0 0 0 1 */
+  ok = ok && ncapout == 8 && cap_a[0] == 0 && cap_a[6] == 1 && cap_a[7] == 1;
+  capout = NULL;
+  quiet = 0;
+  if ( !ok )
+    fprintf(stderr, "ref: 4/8 bpp model: wrong colors\n");
+  return ok;
+}
+
+/*
+  check of the model: a 2 bpp request without map (the color of code c the
+  halfword c of the CLUT) gives the same bytes as the same codes at 4 bpp
+  and at 8 bpp. then the requests as tests of clut_dma
+*/
+static int check_degenerate48(int fmt, int w, int h)
+{
+  int na, nb, nc, nm = no_map;
+
+  quiet = 1;
+  no_map = 1;
+  capout = cap_a; ncapout = 0;
+  request2(fmt, 30, 0, 0, w, h, FB_D, MAP_A, CLUT_D);
+  na = ncapout;
+  capout = cap_b; ncapout = 0;
+  request48(fmt, 4, 8, 0, 0, w, h, FB_K4, CLUT_D);
+  nb = ncapout;
+  if ( na != nb || memcmp(cap_a, cap_b, (size_t)na) != 0 )
+    na = -1;
+  capout = cap_b; ncapout = 0;
+  request48(fmt, 8, 8, 0, 0, w, h, FB_K8, CLUT_D);
+  nc = ncapout;
+  capout = NULL;
+  quiet = 0;
+  no_map = nm;
+  if ( na != nc || memcmp(cap_a, cap_b, (size_t)nc) != 0 )
+  {
+    fprintf(stderr, "ref: 4/8 bpp model differs from the 2 bpp model: fmt %d %d %d\n", fmt, w, h);
+    return 0;
+  }
+  request48(fmt, 4, 8, 0, 0, w, h, FB_K4, CLUT_D);
+  request48(fmt, 8, 8, 0, 0, w, h, FB_K8, CLUT_D);
+  return 1;
+}
+
+/* the 4 and 8 bpp tests: NO_MAP set, as minimal-ui; a few without */
+static int tests48(void)
+{
+  int fmt, bpp, i;
+
+  if ( !check_directed48() )
+    return 0;
+  no_map = 1;
+  for ( fmt = F_RGB565; fmt <= F_RGB666; fmt++ )
+  {
+    int odd = (fmt == F_RGB444) ? 0 : 1;   /* rgb444: even widths */
+
+    for ( bpp = 4; bpp <= 8; bpp += 4 )
+    {
+      int rows = 9600 / (30 * bpp);         /* pixel rows of FB_D, 30 tiles wide: 80 at 4 bpp, 40 at 8 bpp */
+
+      request48(fmt, bpp, 30, 0, 0, 240, 8, FB_D, CLUT_H);            /* one strip */
+      request48(fmt, bpp, 30, 7, 1, 88, 8, FB_D, CLUT_H);             /* run in the middle of a strip */
+      request48(fmt, bpp, 30, 29, 2, 8, 8, FB_D, CLUT_H);             /* last tile of a row */
+      request48(fmt, bpp, 30, 0, 0, 240, rows, FB_D, CLUT_H);         /* all of FB_D */
+      request48(fmt, bpp, 30, 4, 1, 72, 24, FB_D, CLUT_H);            /* rectangle */
+      request48(fmt, bpp, 30, 29, 0, 8, 32, FB_D, CLUT_H);            /* one tile column, right edge */
+      request48(fmt, bpp, 17, 0, 0, 134 + odd, 32, FB_D, CLUT_H);     /* odd width */
+      request48(fmt, bpp, 30, 0, 0, 240, rows - 5, FB_D, CLUT_H);     /* not a multiple of 8 rows */
+      request48(fmt, bpp, 30, 3, 1, 6 + odd, 3, FB_D, CLUT_H);        /* less than a tile */
+      for ( i = 1 + !odd; i <= 17; i += 1 + !odd )                      /* narrow: the 8 bpp word boundary */
+        request48(fmt, bpp, 30, 5, 0, i, 2, FB_D, CLUT_H);
+      request48(fmt, bpp, 30, 0, 0, 240, 16, FB_B, CLUT_H);           /* all index 0: one CLUT read */
+      request48(fmt, bpp, 30, 0, 0, 240, 16, FB_C, CLUT_H);           /* all index 15 or 255 */
+      request48(fmt, bpp, 256 / bpp, 0, 0, 2048 / bpp, 1, FB_G, CLUT_H);       /* 256 bytes 0..255: every index in order */
+      request48(fmt, bpp, 256 / bpp, 0, 0, 2048 / bpp, 1, FB_G, CLUT_I);       /* known colors */
+      request48(fmt, bpp, 30, 0, 0, 0, 40, FB_D, CLUT_H);             /* empty: w = 0 */
+      request48(fmt, bpp, 30, 0, 0, 40, 0, FB_D, CLUT_H);             /* empty: h = 0 */
+      for ( i = 0; i < 20; i++ )
+        random_request48(fmt, bpp);
+      no_map = 0;                                                       /* NO_MAP clear: no map at 4 and 8 bpp all the same */
+      request48(fmt, bpp, 30, 4, 1, 72 + odd, 21, FB_D, CLUT_H);
+      no_map = 1;
+    }
+    request48(fmt, 4, 30, 0, 0, 240, 16, FB_D, CLUT_G);               /* 4 bpp, CLUT 64-aligned, bit 6 set */
+    request48(fmt, 8, 8, 0, 0, 64, 16, FB_L, CLUT_J);                 /* 8 bpp, 64 colors, CLUT 128-aligned, bit 7 set */
+    if ( !check_degenerate48(fmt, 64, 16) ||
+         !check_degenerate48(fmt, 36 + odd, 13) )
+      return 0;
+  }
+  no_map = 0;
+  return 1;
+}
+
 static void fill_memory(void)
 {
   /* vga palette as rgb565, foreground/background swapped half way */
@@ -630,14 +901,24 @@ int main(int argc, char **argv)
   int lvgl = argc > 1 && strcmp(argv[1], "lvgl") == 0;
   int bpp2 = lvgl || (argc > 1 && strcmp(argv[1], "bpp2") == 0);
   int bmeasure = argc > 1 && strcmp(argv[1], "bmeasure") == 0;
+  int lvgl48 = argc > 1 && strcmp(argv[1], "lvgl48") == 0;
+  int bpp48 = lvgl48 || (argc > 1 && strcmp(argv[1], "bpp48") == 0);
+  int measure48 = argc > 1 && strcmp(argv[1], "measure48") == 0;
   int vert;
 
   if ( argc > 1 && strcmp(argv[1], "fabric") == 0 )
     return fabric_main();
 
   fill_memory();
-  if ( bpp2 || bmeasure )
+  if ( bpp2 || bmeasure || bpp48 || measure48 )
     fill_memory2();
+  if ( bpp48 || measure48 )
+    fill_memory48();
+  if ( measure48 )   /* 28,800 random bytes, over FB_B, FB_C, FB_D */
+    for ( i = 0; i < 28800; i++ )
+      mem[FB_M + i] = (uint8_t)rnd();
+  if ( bpp48 )
+    bpp2 = 1, lvgl = lvgl48;
   if ( bmeasure )   /* a whole 240x240 screen in 2 bpp, over FB_E */
     for ( i = 0; i < 16 * 900; i++ )
       mem[FB_D + i] = (uint8_t)rnd();
@@ -653,6 +934,15 @@ int main(int argc, char **argv)
 
     if ( lvgl && vert )
       continue;
+    if ( measure48 )
+    {
+      if ( !vert )
+      {
+        request48(fmt, 4, 30, 0, 0, 240, 240, FB_M, CLUT_H);         /* 240x240 at 4 bpp */
+        request48(fmt, 8, 30, 0, 0, 240, 120, FB_M, CLUT_H);         /* 240x120 at 8 bpp */
+      }
+      continue;
+    }
     if ( bmeasure )
     {
       if ( !vert )
@@ -702,6 +992,8 @@ int main(int argc, char **argv)
     no_map = 0;
   }
   if ( bpp2 && !tests2() )
+    return 1;
+  if ( bpp48 && !tests48() )
     return 1;
 
   fclose(tests);

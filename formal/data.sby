@@ -1,0 +1,27 @@
+# data.v: the bytes of a pixel at 4 and 8 bpp against its CLUT color, by
+# the byte formats; fixed timing, a request of up to 8 pixels, with and
+# without cache. sby -f data.sby: all tasks, about a minute.
+
+[tasks]
+bmc           cache1 bmc
+bmc0          cache0 bmc
+cover         cache1 cover
+
+[options]
+bmc: mode bmc
+cover: mode cover
+depth 40
+
+[engines]
+bmc: abc bmc3
+cover: smtbmc yices
+
+[script]
+read -sv clut_dma.v
+read -formal data.v
+cache0: chparam -set CACHE 0 clut_dma
+prep -top data
+
+[files]
+../rtl/clut_dma.v
+data.v

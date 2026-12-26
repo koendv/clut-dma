@@ -5,7 +5,7 @@
   u8x8_clut_2bpp.c: the colors of the 2 bpp frame buffer in software, for
   the u8x8 color drivers (u8x8_d_st7789.c), which set the display window of
   a run of tiles and call u8x8_clut_stream_rgb444(). This file replaces
-  u8x8_clut.c of u8g2 branch clut; with clut_dma, a request with CTRL BPP2
+  u8x8_clut.c of u8g2 branch clut; with clut_dma, a request with CTRL DEPTH 1
   replaces u8x8_clut_stream_rgb444() instead.
 
   run_tile_ptr: the first byte of the run in the top pixel row of its tile

@@ -53,7 +53,7 @@ Hardware:
 
 Software:
 
-- Gowin EDA, tested V1.9.12.02 SP2, in `/opt/Gowin_V1.9.12.02_SP2` (or `make GWPATH=...`);
+- Gowin EDA, tested V1.9.12.04, in `/opt/Gowin_V1.9.12.04` (or `make GWPATH=...`);
 - openFPGALoader;
 - xPack arm-none-eabi-gcc 14.2.1 and xPack OpenOCD 0.12.0, in `/opt`; other places: `CROSS`, `OPENOCD` in `fw/Makefile`;
 - minicom, for `make term`.
@@ -105,8 +105,19 @@ All demos: [Use](fpga/tang_nano_20k_riscv/README.md#use).
 
 ## If it does not work
 
-- `error: CTRL BPP2 reads 0`, or the menu is stretched to twice the width, in wrong colors: the bitstream has no 2 bits per pixel. The bitstream of this repository is loaded with `make bit` in `fw/`.
+- `error: CTRL DEPTH reads 0`, or the menu is stretched to twice the width, in wrong colors: the bitstream has no 2 bits per pixel. The bitstream of this repository is loaded with `make bit` in `fw/`.
 - Nothing on the uart: the user needs access to `/dev/ttyUSB1` (group `dialout`). The first line after a load is at times garbled.
 - openFPGALoader or openocd do not find the board or the probe: access to the USB devices is needed (udev rules).
 - After power off, the board starts the bitstream in its flash. The bitstream is loaded again with `make load`, or written to the flash with `make flash`.
 - The display stays dark: the wiring is checked with `make border`, a colored line on each border.
+
+## Development environment
+
+![Development environment](fig/devenv.svg)
+
+- Everything has a feedback path.
+- The engineer's prompts state an intent.
+- The agent's feedback is design problems (a contradiction, a missing specification) and measurements (gate count of the FPGA, RAM use of the softcore, time spent in a function).
+- Prompts are specific where possible. For example: "If the display updates in less than 50 ms, optimize for size. If it updates in more than 100 ms, optimize for speed. In between, ask for a design choice."
+- The agent does nothing the engineer doesn't know to do by hand.
+- MCP: Gowin FabricPilot, the MCP server of Gowin EDA. The agent reads synthesis, timing and resource reports through it. Optional: the bitstream is built with `make`.

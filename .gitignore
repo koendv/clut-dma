@@ -21,3 +21,8 @@ README.pdf
 
 # local: session resume commands
 .resume
+
+# sigrok: the ST7789 decoder copied from DSView, not in the repository
+sigrok/pd/st7789/__init__.py
+sigrok/pd/st7789/pd.py
+__pycache__/

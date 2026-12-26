@@ -48,7 +48,7 @@ If the display module has a 3.3 V LDO, it can be powered from 5 V. The logic sta
 
 Besides the [common requirements](../../rtl/README.md#requirements):
 
-- Gowin EDA (tested V1.9.12.02 SP2, `/opt/Gowin_V1.9.12.02_SP2`, or
+- Gowin EDA (tested V1.9.12.04, `/opt/Gowin_V1.9.12.04`, or
   `make GWPATH=...`) for the bitstream. The Cortex-M1 is Gowin IP and is
   not included: in the Gowin IDE, open the project `tang_nano_20k_arm.gprj`
   (only the device and the core); in the IP Core Generator, load
@@ -98,6 +98,7 @@ make sim TEST=...  # the image the display ought to show, from a simulation of
                    # mui, stars, solder
 make sim-mui2bpp   # mui_2bpp through the rtl twice, the cpu expanding the
                    # colors and clut_dma; the bytes to the display the same
+make vec.elf       # requests of test vectors from fbmem, run by vec.py, see below
 ```
 
 The firmware: test images, and the color examples of the u8g2 branch `clut`
@@ -180,7 +181,7 @@ The demo changes mode every 10 seconds, between updating individual stars or upd
 | sent per frame | frames per second | clut_dma | draw and send |
 |---|---|---|---|
 | per star: the tiles each star left and entered, 24 requests | 50 (the set rate) | 4.9 ms | 18.7 ms |
-| the whole screen, 1 request | 23 | 29.9 ms | 43.3 ms |
+| the whole screen, 1 request | 23 | 29.9 ms | 43.4 ms |
 
 Where two stars share the same 8×8 tile, the tile has the color of one of them.
 
@@ -238,13 +239,13 @@ CPU time for sending: the time per frame the CPU spends sending the picture, eve
 | software, 2 rows | 488 / 1,072 bytes | 151.4 / 153.5 ms | 91.1 ms, busy |
 | 1 row | 248 / 832 bytes | 133.0 / 133.2 ms | 32.2 ms |
 | 2 rows | 488 / 1,072 bytes | 93.9 / 94.0 ms | 32.2 ms |
-| full screen | 8,408 / 8,992 bytes | 57.9 / 58.0 ms | 32.2 ms |
+| full screen | 8,408 / 8,992 bytes | 57.8 / 57.8 ms | 32.2 ms |
 
 - Color costs RAM, not time: with clut_dma, black and white and color take the same time. The CPU draws in black and white either way, and clut_dma reads the map and CLUT words beside the bitmap; the SPI stays the limit.
 - Sending a whole screen takes 32.2 ms: 29.9 ms of pixels (240×280 in RGB444 at 27 MHz), and the window commands the u8g2 driver sends before each of the 35 tile rows. The CPU waits for it.
 - Fewer tile rows take less RAM and more time: u8g2 draws the whole screen once per page.
 - The drawing time varies by a few ms with what is on the screen; the figures are from one run.
-- Variables: 348 bytes (u8g2 and mui 296). The highest stack: 656 bytes with clut_dma, 744 in software, with the menu. Code and fonts: about 15 kB in ITCM.
+- Variables: 348 bytes (u8g2 and mui 296). The highest stack: 656 bytes with clut_dma, 752 in software, with the menu. Code and fonts: about 15 kB in ITCM.
 
 ## Speed gauge demo
 
@@ -288,7 +289,7 @@ The field with the focus and the value being edited are colors of their tiles, n
 The frames: from `make sim-mui2bpp`, at twice the size.
 
 The u8x8 ST7789 driver of u8g2 sends a tile row at a time.
-clut_dma comes in through `fw/u8x8_clut_dma_2bpp.c`: a request with CTRL BPP2 for each tile row.
+clut_dma comes in through `fw/u8x8_clut_dma_2bpp.c`: a request with CTRL DEPTH 1, 2 bpp, for each tile row.
 Without `USE_CLUT_DMA` the CPU expands the colors (`mui_2bpp/src/u8x8_clut_2bpp.c`).
 The buffer, the tile map and the CLUT are in fbmem (`fw/mui2bpp.h`): CLUT 128 bytes, tile map 450, bitmap 14,400: 14,978 bytes; 14,984 of 16,384 with the alignment of the bitmap.
 
@@ -318,13 +319,44 @@ Measured with key `b`: Cortex-M1 at 54 MHz, SPI at 27 MHz, 240×240 in RGB444, a
 
 | variant | RAM for the display | per screen | code and fonts (ITCM) |
 |---|---|---|---|
-| software | 14,978 bytes | 102.3 ms | 23,572 bytes |
-| clut_dma | 14,978 bytes | 39.5 ms | 23,504 bytes |
+| software | 14,978 bytes | 102.8 ms | 24,592 bytes |
+| clut_dma | 14,978 bytes | 40.0 ms | 24,540 bytes |
 
 - Sending a whole screen: 86,400 bytes of pixels, 25.6 ms at 27 MHz, and the window commands of the 30 tile rows. The rest is drawing: mui draws the form anew. A focus change draws and sends only the tile rows of the field that had the focus and of the field that has it.
-- A focus change to the next field: 8 tile rows, 13.1 ms (`make -B mui2bpp STATS=1`, key `f`: 20 focus changes from the first field of a form; with STATS=1 each key prints its tile rows and time).
-- A select in a field, as a checkbox, or entering and leaving edit mode: only the tile rows of the field, 4 tile rows, 8.7 ms for a checkbox, 10.9 ms for the baud rate (`STATS=1`).
+- A focus change to the next field: 8 tile rows, 13.3 ms (`make -B mui2bpp STATS=1`, key `f`: 20 focus changes from the first field of a form; with STATS=1 each key prints its tile rows and time).
+- A select in a field, as a checkbox, or entering and leaving edit mode: only the tile rows of the field, 4 tile rows, 8.7 ms for a checkbox, 10.8 ms for the baud rate (`STATS=1`).
 - In software the CPU expands every pixel: 2.6 times as long.
 - The fonts: the text 130 glyphs, 35 of them Chinese, 10,410 bytes; the status icons 928 bytes; the controls 536 bytes.
 - RAM and stack of the menu, measured on both boards: [mui_2bpp](../../mui_2bpp/README.md#ram).
 - After a load the first line on the uart is at times garbled: openocd still uses the USB bridge of the board, which also carries the uart. `make mui` shows the same.
+
+## Test vectors on the board
+
+`fw/vec.py` runs the requests of a test vector directory on the board: the format of `tb/tb_clut_dma.v`, written by `tb/ref.c` or by minimal-ui's `examples/rtl_requests.rs`. Each request is captured on the display's SPI with `../../sigrok/` and compared with `expected.txt`, byte for byte.
+
+```
+python3 vec.py pack OUT SRC...      # the requests in groups that fit in fbmem
+python3 vec.py pack --rv OUT SRC... # the same for the GoRV32 of ../tang_nano_20k_riscv_fbmem
+python3 vec.py screen OUT SRC FMT   # a whole screen: the first 240 x 8 request of
+                                    # format FMT (0x29, 0x39) 30 times; also --rv
+python3 vec.py sim OUT              # each group through ../../../build/sim (make build/sim)
+python3 vec.py run OUT              # each group on the board
+python3 vec.py run --rv OUT         # on the GoRV32 of ../tang_nano_20k_riscv_fbmem
+```
+
+- `pack`: a vector directory has a memory image of 64 KiB, fbmem 16 KiB (32 KiB with `--rv`). Each request gets its own copy of the bitmap, map and CLUT words it reads, with the same low address bits; the rest of the data 0xA5. A group: what fits below the table of `vec.c`, at most as many requests as the table holds, about 30 ms on the wire. A request too large for fbmem alone is skipped and listed. `OUT/target`: the processor packed for; `run` checks it.
+- The table of `vec.c`, per build (`VEC_OFS`, `VEC_MAX` in `vec.c`, `table`, `vec_max` in `vec.py`): on the Cortex-M1 at fbmem 0x3C10, 20 requests, to the top of the 16 KiB (the stack is in DTCM), 15,376 bytes of data below it; on the GoRV32 at fbmem 0x7000, 32 requests, the stack above it, 28 KiB of data. `vec.c` writes its `VEC_MAX` into the table at the start, and `vec.py` checks it.
+- `run`: the bitstream in the sram (`make load`), the probe on SWD, the DSLogic on the display (`../../sigrok/README.md`). openocd loads `fw/vec.elf` and each group, both verified. `vec.c` sends the requests of its table, each in a window at the top left, and writes the cycles from START to DONE and the STATUS of each. A capture for each group, armed before the requests start, about 6 seconds a group. In each group directory: `cap.sr`, `check.txt` (`check.py`), `board.txt`; a summary in `OUT/run.txt`.
+
+Measured at 54 MHz, SPI at 27 MHz:
+
+| vectors | requests | the same bytes | DONE |
+|---|---|---|---|
+| `ref`: 1 bpp | 258 | 258 | 258 |
+| `ref bpp48`: 1, 2, 4, 8 bpp, RGB565, RGB444, RGB666 | 711 | 711 | 711 |
+| minimal-ui, 4 and 8 bpp | 1,840 | 1,840 | 1,840 |
+| minimal-ui, 2 bpp, batches 0 to 3 | 260 | 260 | 260 |
+
+- `ref bpp48` in 159 groups, the table at 0x3C10; with the table at 0x3800 the three 2 bpp requests of 240 × 240, 14,400 bytes of bitmap each, were skipped. They: the same bytes, DONE, 16.0 cycles a byte.
+- No gap on the SPI: the longest gap between two bytes 4 ns, under a sample; START to DONE 11 to 33 cycles more than 16 a byte.
+- A whole screen of 240 × 240 in RGB444, 30 requests of 8 pixel rows, the same request of minimal-ui's vectors 30 times: 25.95 ms on the wire at 4 bpp and at 8 bpp, from the first CASET to the end of the last pixel; the pixels alone 25.6 ms.

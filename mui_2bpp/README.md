@@ -9,7 +9,7 @@ Material Symbols, outline.
 ![The demo menu: main menu, a checkbox with the focus, a bar and radio buttons, a button](demo/demo.png)
 
 Below mui (`mui.c`, `mui_u8g2.c`) a new u8g2 of the calls mui makes,
-drawing in the 2 bpp bitmap of clut_dma (CTRL BPP2) and filling its tile
+drawing in the 2 bpp bitmap of clut_dma (CTRL DEPTH 1) and filling its tile
 map and clut. Below that, the u8x8 layer of u8g2 with its ST7789 driver,
 unchanged.
 
@@ -333,7 +333,7 @@ driver sends; `build/demo-names.txt` lists the key of each frame.
   `FULL=1`: 40 frames of the demo and 1,442 of mui_test, with the full
   buffer and with pages of 1, 7 and 8 tile rows.
 
-`make size`, Cortex-M1, `-Os`: 24,082 bytes of code and constants (ITCM).
+`make size`, Cortex-M1, `-Os`: 24,070 bytes of code and constants (ITCM).
 RAM: the buffer, the tile map and the clut (14,978 bytes, in fbmem on the
 board), and the variables. With `PAGE_ROWS=8` the buffer is 3,840 bytes,
 with `PAGE_ROWS=1` 480.
@@ -350,14 +350,21 @@ Sizes in bytes.
 
 | board | colors | display RAM | other variables | highest stack | RAM in all | code and data |
 |---|---|---|---|---|---|---|
-| RISC-V, 24 MHz, page of 4 tile rows | clut_dma | 2,498 | 282 | 648 | 3,428 | 25,976 |
-| RISC-V | CPU | 2,498 | 282 | 772 | 3,552 | 26,304 |
-| Arm, 54 MHz, full buffer | clut_dma | 14,978 | 196 | 664 | 15,838 | 24,976 |
-| Arm | CPU | 14,978 | 196 | 728 | 15,902 | 25,048 |
+| RISC-V, 24 MHz, page of 4 tile rows | clut_dma | 2,498 | 282 | 520 | 3,300 | 26,068 |
+| RISC-V | CPU | 2,498 | 282 | 772 | 3,552 | 26,328 |
+| Arm, 54 MHz, full buffer | clut_dma | 14,978 | 196 | 656 | 15,830 | 25,028 |
+| Arm | CPU | 14,978 | 196 | 720 | 15,894 | 25,084 |
 
 Display RAM: the buffer, the tile map and the clut. The buffer is most of
 the RAM; the rest is under 1 KB. Expanding the colors in the CPU takes
-64 to 124 bytes more stack.
+64 to 252 bytes more stack.
+
+Code was measured as following (RISC-V, KB is 1,024 bytes):
+
+- run `make mui2bpp.elf` in `fpga/tang_nano_20k_riscv/fw`
+- code: text + data of `riscv-none-elf-size mui2bpp.elf`
+- fonts: the sizes of `.rodata.font_noto_sc_24`, `.rodata.font_icons_20` and `.rodata.font_controls_28` in the linker map, `mui2bpp.map`
+- the RAM table above was built with `STATS=1`, 532 bytes more code
 
 ## Comparison
 
@@ -365,8 +372,8 @@ Comparison of two menu systems with anti-aliased text. RISC-V. 240×240 display.
 
 | | clut_dma + mui_2bpp | LVGL |
 |---|---|---|
-| code, without fonts | 12.2 KB | 148.7 KB |
-| total RAM | 3.3 KB | 32.1 KB |
+| code, without fonts | 12.0 KB | 148.7 KB |
+| total RAM | 3.2 KB | 32.1 KB |
 
 Code: the library, the display driver and the menu, without fonts. RAM: display buffer, variables, heap and stack.
 

@@ -6,14 +6,15 @@
 // format tile_cols first w h fb_start map clut, hex; w and h in pixels), writes the received
 // bytes to out.txt, in the format of expected.txt written by ref.c.
 // format bits 1:0 FORMAT, bit 2 the vertical layout (CTRL bit 4), bit 3 NO_MAP
-// (CTRL bit 5), bit 4 2 bits per pixel (CTRL bit 6).
+// (CTRL bit 5), bits 5:4 DEPTH (CTRL bits 7:6): 0 1 bpp, 1 2 bpp, 2 4 bpp,
+// 3 8 bpp.
 //
-// parameter BPP2 (iverilog -P tb_clut_dma.BPP2=1): clut_dma with 2 bits per
-// pixel, for the tests of ref bpp2. VERT = 0 (-P tb_clut_dma.VERT=0): without
-// the vertical layout, for the tests of ref lvgl.
+// parameter VERT = 0 (-P tb_clut_dma.VERT=0): without the vertical layout,
+// for the tests of ref lvgl48.
 //
 // parameter CACHE (iverilog -P tb_clut_dma.CACHE=0): the engine without
-// cache, 3 memory reads per tile and pixel row; vertical: 4.
+// cache, 3 memory reads per tile and pixel row; vertical: 4; 2 bpp: 4; 4 and
+// 8 bpp: the bitmap words of each tile and a clut word per pixel.
 //
 // plusargs:
 //   +ws=N   memory wait states, fixed. default: random 0..3
@@ -29,7 +30,6 @@
 module tb_clut_dma;
 
   parameter CACHE = 1;
-  parameter BPP2  = 0;
   parameter VERT  = 1;
 
   reg         clk = 0;
@@ -52,7 +52,7 @@ module tb_clut_dma;
   reg         rd_ack = 0;
   reg  [31:0] rd_data = 0;
 
-  clut_dma #(.CACHE(CACHE), .BPP2(BPP2), .VERT(VERT)) dut (
+  clut_dma #(.CACHE(CACHE), .VERT(VERT)) dut (
     .clk(clk), .rst_n(rst_n),
     .reg_wr(reg_wr), .reg_rd(reg_rd), .reg_addr(reg_addr),
     .reg_wdata(reg_wdata), .reg_rdata(reg_rdata),
@@ -105,7 +105,7 @@ module tb_clut_dma;
     .hready(m_hready), .hrdata(m_hrdata), .hresp(m_hresp)
   );
 
-  clut_dma #(.CACHE(CACHE), .BPP2(BPP2), .VERT(VERT)) dut (
+  clut_dma #(.CACHE(CACHE), .VERT(VERT)) dut (
     .clk(clk), .rst_n(rst_n),
     .reg_wr(reg_wr), .reg_rd(reg_rd), .reg_addr(reg_addr),
     .reg_wdata(reg_wdata), .reg_rdata(reg_rdata),
@@ -205,7 +205,7 @@ module tb_clut_dma;
   reg     req_started = 0;
   integer req_bytes = 0;      // bytes of this request taken by the spi
   integer underrun = 0, req_cycles = 0, gap = 0, max_gap = 0;
-  wire    counting = req_started && dut.busy && dut.state != 4'd8;  // not in S_DRAIN
+  wire    counting = req_started && dut.busy && dut.state != 4'd10;  // not in S_DRAIN
 
   assign byte_ready = spi ? !dr_full : rnd_ready;
 
@@ -351,16 +351,18 @@ module tb_clut_dma;
       wr_reg(5'h08, fb);
       wr_reg(5'h0C, map + first / 2);
       wr_reg(5'h10, clut);
-      wr_reg(5'h14, fmt[2] ? 8 * tile_cols : fmt[4] ? 2 * tile_cols : tile_cols);   // LINE_STRIDE
+      wr_reg(5'h14, fmt[2] ? 8 * tile_cols : tile_cols << fmt[5:4]);   // LINE_STRIDE
       wr_reg(5'h18, first & 1);                            // MAP_NIBBLE
       wr_reg(5'h1C, { 4'd0, h[11:0], 4'd0, w[11:0] });     // SIZE
       req_started = 0;
       req_bytes = 0;
       req_reads = 0;
-      wr_reg(5'h00, { 25'd0, fmt[4:2], 1'b1, fmt[1:0], 1'b1 });   // BPP2, NO_MAP, VERT, IRQ_EN, FORMAT, START
+      wr_reg(5'h00, { 24'd0, fmt[5:2], 1'b1, fmt[1:0], 1'b1 });   // DEPTH, NO_MAP, VERT, IRQ_EN, FORMAT, START
 
-      // wait for the interrupt. 64 pixels per tile, at most 3 bytes per pixel
-      limit = w * h * (3 * (spi ? spi : 8) + 16) + 2000;   // at most 3 bytes per pixel
+      // wait for the interrupt. at most 3 bytes per pixel; at 4 and 8 bpp
+      // a CLUT read for each pixel and a bitmap read for each word, each
+      // read the wait states and 2 cycles
+      limit = w * h * (3 * (spi ? spi : 8) + 16 + 2 * ((ws >= 0 ? ws : 3) + 2)) + 2000;
       cycles = 0;
       while (!irq && cycles < limit) begin
         @(negedge clk);
@@ -371,9 +373,13 @@ module tb_clut_dma;
         $finish;
       end
       // memory reads, as computed by ref.c. without cache: 3 per tile and
-      // pixel row; vertical: map, clut and 2 bitmap words; 2 bpp: 2 clut words
+      // pixel row; vertical: map, clut and 2 bitmap words; 2 bpp: 2 clut
+      // words; 4 and 8 bpp: the bitmap words of each tile (8 bpp: 2, 1 for a
+      // last tile of 4 pixels or fewer) and a clut word per pixel
       if (reads != 0 && $fscanf(reads, "%d\n", exp_reads) == 1) begin
-        if (!CACHE)
+        if (!CACHE && fmt[5])
+          exp_reads = ((fmt[4] ? 2 * (w / 8) + (w % 8 > 4 ? 2 : w % 8 != 0 ? 1 : 0) : (w + 7) / 8) + w) * h;
+        else if (!CACHE)
           exp_reads = ((fmt[2] ? 4 : 3) + fmt[4] - fmt[3]) * ((w + 7) / 8) * h;
         if (req_reads != exp_reads) begin
           $display("error: test %0d: %0d memory reads, expected %0d", t, req_reads, exp_reads);
@@ -391,13 +397,13 @@ module tb_clut_dma;
       if (w != 0 && h != 0) begin
         rd_reg(5'h08, status);
         if (status != (fmt[2] ? fb + 8 * ((h - 1) / 8) * tile_cols
-                              : fb + (h - 1) * (fmt[4] ? 2 : 1) * tile_cols)) begin
+                              : fb + (h - 1) * (tile_cols << fmt[5:4]))) begin
           $display("error: test %0d: FB_START %h at the end", t, status);
           errors = errors + 1;
         end
         rd_reg(5'h0C, status);
         rd_reg(5'h18, nib);
-        if ({ status, nib[0] } != 2 * map + first + (h - 1) / 8 * tile_cols) begin
+        if ({ status, nib[0] } != 2 * map + first + (fmt[5] ? 0 : (h - 1) / 8 * tile_cols)) begin
           $display("error: test %0d: MAP_START %h nibble %0d at the end", t, status, nib[0]);
           errors = errors + 1;
         end
@@ -421,8 +427,8 @@ module tb_clut_dma;
 `ifdef AHB
     // bus error: a rectangle 16 x 8, horizontal, no map. pixel row 0 is the
     // last 16 bytes of the memory, row 1 above it: its first bitmap read gets
-    // ERROR. the 32 bytes of row 0 still go out, then ERR, not DONE; the
-    // interrupt until ERR is cleared
+    // ERROR. the word taken as 0, no reads after it: all 16 x 8 pixels, 256
+    // bytes, go out, then ERR, not DONE; the interrupt until ERR is cleared
     logging = 0;
     wr_reg(5'h08, 32'hfff0);                  // FB_START
     wr_reg(5'h10, 32'h0);                     // CLUT
@@ -440,8 +446,8 @@ module tb_clut_dma;
       $display("error: bus error: irq %b status %b", irq, status[2:0]);
       errors = errors + 1;
     end
-    if (nbytes - nib != 32) begin
-      $display("error: bus error: %0d bytes sent, expected 32", nbytes - nib);
+    if (nbytes - nib != 256) begin
+      $display("error: bus error: %0d bytes sent, expected 256", nbytes - nib);
       errors = errors + 1;
     end
     wr_reg(5'h04, 32'h4);                     // clear ERR

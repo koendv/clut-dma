@@ -46,6 +46,8 @@ TTY     ?= /dev/ttyUSB1
 U8G2    ?= ../../../../u8g2
 ADAFRUIT_GFX ?= $(HOME)/Arduino/libraries/Adafruit_GFX_Library
 M1FW    = ../../tang_nano_20k_arm/fw
+# start.S and main.c: here; the fbmem build includes this Makefile
+RVFW    ?= .
 
 CC      = $(CROSS)gcc
 CXX     = $(CROSS)g++
@@ -96,7 +98,7 @@ lib-rv/libu8g2.a: $(U8G2_SRC)
 
 # u8x8_clut_dma.c an object on the command line, not in a library: it
 # replaces a weak function of libu8g2.a
-FW_SRC = start.S main.c $(M1FW)/testimg.c $(M1FW)/u8x8_clut_dma.c
+FW_SRC = $(RVFW)/start.S $(RVFW)/main.c $(M1FW)/testimg.c $(M1FW)/u8x8_clut_dma.c
 FW_DEP = $(FW_SRC) $(M1FW)/testimg.h hw.h rv.ld lib-rv/libu8g2.a
 
 fw.elf: $(FW_DEP)
@@ -152,11 +154,11 @@ MUI2_SRC  = $(addprefix $(MUI2)/,src/u8g2_2bpp.c src/u8g2_button.c src/u8g2_circ
 MUI2_HDR  = $(wildcard $(MUI2)/src/*.h $(MUI2)/u8x8/*.h $(MUI2)/mui/*.h $(MUI2)/demo/*.h) hw.h
 MUI2_CPU  = $(MUI2)/src/u8x8_clut_2bpp.c
 
-mui2bpp.elf: start.S $(M1FW)/mui2bpp.c $(M1FW)/u8x8_clut_dma_2bpp.c $(MUI2_SRC) $(MUI2_COPY) $(MUI2_CPU) $(MUI2_HDR) rv.ld
+mui2bpp.elf: $(RVFW)/start.S $(M1FW)/mui2bpp.c $(M1FW)/u8x8_clut_dma_2bpp.c $(MUI2_SRC) $(MUI2_COPY) $(MUI2_CPU) $(MUI2_HDR) rv.ld
 	rm -rf obj-mui2bpp && mkdir -p obj-mui2bpp
 	cd obj-mui2bpp && $(CC) $(filter-out -Wall -Wextra -I. -I$(M1FW),$(CFLAGS)) -w \
 	  $(MUI2_DEFS:-I../%=-I../../%) -c $(addprefix ../,$(MUI2_COPY))
-	$(CC) $(CFLAGS) $(MUI2_DEFS) -o $@ start.S $(M1FW)/mui2bpp.c \
+	$(CC) $(CFLAGS) $(MUI2_DEFS) -o $@ $(RVFW)/start.S $(M1FW)/mui2bpp.c \
 	  $(if $(filter 1,$(USE_CLUT_DMA)),$(M1FW)/u8x8_clut_dma_2bpp.c,$(MUI2_CPU)) $(MUI2_SRC) \
 	  obj-mui2bpp/*.o $(LDFLAGS) -lc -lgcc
 	$(CROSS)size $@

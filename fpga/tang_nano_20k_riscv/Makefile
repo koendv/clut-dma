@@ -3,7 +3,7 @@
 #   make load   load the bitstream into the fpga (sram, lost at power off)
 #   make flash  write the bitstream to the flash of the board
 
-GWPATH ?= /opt/Gowin_V1.9.12.02_SP2
+GWPATH ?= /opt/Gowin_V1.9.12.04
 BITSTREAM = impl/pnr/clut_rv.fs
 
 # gw_sh needs the system freetype, as in gw_ide.sh of Gowin

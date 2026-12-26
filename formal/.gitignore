@@ -5,3 +5,5 @@ apb/
 clut_dma/
 fbmem/
 ahb/
+data/
+data_*/

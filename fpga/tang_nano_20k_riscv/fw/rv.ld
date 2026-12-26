@@ -41,6 +41,8 @@ SECTIONS
   } > RAM
 
   _stack_top = ORIGIN(RAM) + LENGTH(RAM);
+  /* code and data, as the about form of mui2bpp.c shows it */
+  _code_bytes = _sbss - ORIGIN(RAM);
   /* stack: the rest of the RAM, at least 1 KiB. highest use measured:
      664 bytes (make solder SOFT=1, with the menu) */
   ASSERT(_ebss + 1024 <= _stack_top, "On-Chip RAM: less than 1 KiB left for the stack")

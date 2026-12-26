@@ -32,6 +32,8 @@
 #   make sim-mui2bpp  mui_2bpp in the simulation, the cpu expanding the colors
 #                   and clut_dma: sim-mui2bpp/{cpu,dma}/frame_NN.png, and the
 #                   bytes sent to the display compared, they must be the same
+#   make vec.elf requests of test vectors from fbmem, run by vec.py,
+#                which loads it, the vectors and the captures
 #   make sim     the image the display ought to show, from a simulation of the
 #                RTL: sim/frame_NN.png per request, sim/final.png.
 #                make sim TEST=border, palette, clutcolor, clutclock, graphics, mui, stars
@@ -150,6 +152,11 @@ async.elf: $(FW_DEP) async.c
 scl lcd border palette clutcolor clutclock graphics mui stars solder async: %: %.elf
 	$(OPENOCD) -f ../m1.cfg -c "init; m1_run $<; shutdown"
 
+# the requests of test vectors (vec.py): no u8g2
+vec.elf: start.c vec.c hw.h m1.ld
+	$(CC) $(CFLAGS) -o $@ start.c vec.c $(LDFLAGS) -lc -lgcc
+	$(CROSS)size $@
+
 # mui_2bpp: its own u8g2.h, not the u8g2 of the other demos. The copies of
 # u8x8 and mui without warnings, as libu8g2.a; the pixels from clut_dma
 # (u8x8_clut_dma_2bpp.c) or the cpu (mui_2bpp/src/u8x8_clut_2bpp.c)
@@ -176,7 +183,7 @@ mui2bpp: mui2bpp.elf
 	$(OPENOCD) -f ../m1.cfg -c "init; m1_run $<; shutdown"
 
 # mui_2bpp in the simulation, twice: the cpu expands the colors (d steps) and
-# clut_dma (r steps, BPP2); the bytes to the display must be the same
+# clut_dma (r steps, 2 bpp); the bytes to the display must be the same
 sim-mui2bpp: sim_mui2bpp.c $(MUI2_SRC) $(MUI2_COPY) $(MUI2_CPU) $(MUI2_HDR) ../../tb/tb_frame.v ../../tb/st7789.py
 	for v in cpu dma; do \
 	  rm -rf sim-mui2bpp/$$v && mkdir -p sim-mui2bpp/$$v && \

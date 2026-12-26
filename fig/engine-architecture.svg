@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="805" viewBox="0 0 680 805" role="img" aria-labelledby="title description">
+  <title id="title">CLUT-DMA engine architecture</title>
+  <desc id="description">The CPU draws indexed pixels in system memory and configures the engine. A single memory read port fetches bitmap, tile map and palette words. The engine selects one color per pixel, serializes it and streams bytes to the SPI peripheral, which drives the LCD.</desc>
+  <defs>
+    <marker id="data-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5 0 10Z" fill="#176d88"/>
+    </marker>
+    <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5 0 10Z" fill="#596979"/>
+    </marker>
+    <style>
+      text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #172b3b; }
+      .heading { font-size: 19px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 600; }
+      .detail { font-size: 13px; fill: #475b6b; }
+      .small { font-size: 12px; fill: #475b6b; }
+      .data { fill: none; stroke: #176d88; stroke-width: 2; marker-end: url(#data-arrow); }
+      .control { fill: none; stroke: #596979; stroke-width: 2; marker-end: url(#control-arrow); }
+      .block { fill: #fff; stroke: #9ba9b5; stroke-width: 1.5; }
+      .group { fill: #f3f5f7; stroke: #9ba9b5; stroke-width: 1.5; }
+      .engine { fill: #ecf5f8; stroke: #176d88; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="680" height="805" fill="#fff"/>
+
+  <!-- CPU and system memory -->
+  <rect x="246" y="16" width="272" height="58" rx="6" class="group"/>
+  <text x="382" y="40" class="heading" text-anchor="middle">CPU</text>
+  <text x="382" y="61" class="detail" text-anchor="middle">Draws the bitmap</text>
+
+  <path d="M382 74V110" class="control"/>
+  <text x="392" y="97" class="small">Writes</text>
+
+  <rect x="151" y="111" width="462" height="139" rx="8" class="group"/>
+  <text x="382" y="138" class="heading" text-anchor="middle">System memory</text>
+
+  <rect x="164" y="150" width="140" height="87" rx="6" class="block"/>
+  <g transform="translate(220 157)" fill="#dbe4e9">
+    <rect width="28" height="28" rx="2"/>
+    <path d="M4 4h7v7H4z M17 4h7v7h-7z M11 11h7v7h-7z M4 17h7v7H4z M17 17h7v7h-7z" fill="#344b5c"/>
+  </g>
+  <text x="234" y="204" class="label" text-anchor="middle">Bitmap</text>
+  <text x="234" y="223" class="detail" text-anchor="middle">1, 2, 4 or 8 bpp</text>
+
+  <rect x="312" y="150" width="140" height="87" rx="6" class="block"/>
+  <g transform="translate(368 157)">
+    <rect width="13" height="13" rx="2" fill="#e1a653"/>
+    <rect x="15" width="13" height="13" rx="2" fill="#9ad0ce"/>
+    <rect y="15" width="13" height="13" rx="2" fill="#9ad0ce"/>
+    <rect x="15" y="15" width="13" height="13" rx="2" fill="#b3bbdf"/>
+  </g>
+  <text x="382" y="204" class="label" text-anchor="middle">Tile map</text>
+  <text x="382" y="223" class="detail" text-anchor="middle">1 / 2 bpp only</text>
+
+  <rect x="460" y="150" width="140" height="87" rx="6" class="block"/>
+  <g transform="translate(516 157)">
+    <rect width="13" height="13" rx="2" fill="#183d50"/>
+    <rect x="15" width="13" height="13" rx="2" fill="#f2bc64"/>
+    <rect y="15" width="13" height="13" rx="2" fill="#2b8a90"/>
+    <rect x="15" y="15" width="13" height="13" rx="2" fill="#e1f1ef"/>
+  </g>
+  <text x="530" y="204" class="label" text-anchor="middle">Palette (CLUT)</text>
+  <text x="530" y="223" class="detail" text-anchor="middle">16-bit colors</text>
+
+  <!-- Engine boundary -->
+  <rect x="151" y="282" width="462" height="393" rx="8" class="engine"/>
+  <text x="171" y="311" class="heading">CLUT-DMA</text>
+
+  <!-- Configuration and interrupt -->
+  <path d="M246 33H27V610H246" class="control"/>
+  <text x="136" y="23" class="small" text-anchor="middle">Output format</text>
+  <path d="M246 60H66V400H246" class="control"/>
+  <text x="156" y="50" class="small" text-anchor="middle">Bitmap address, stride</text>
+  <path d="M613 400H650V45H518" class="control"/>
+  <text x="584" y="35" class="small" text-anchor="middle">Interrupt</text>
+
+  <!-- Fetch and lookup -->
+  <path d="M382 250V336" class="data"/>
+  <text x="392" y="270" class="small">Reads</text>
+  <rect x="246" y="336" width="272" height="129" rx="6" class="block"/>
+  <text x="382" y="360" class="heading" text-anchor="middle">Fetch</text>
+  <path d="M259 371H505" stroke="#d3e0e6"/>
+  <text x="382" y="395" class="label" text-anchor="middle">Address generation</text>
+  <text x="382" y="419" class="label" text-anchor="middle">Pixel unpacking</text>
+  <text x="382" y="443" class="label" text-anchor="middle">Palette lookup</text>
+
+  <!-- One color at a time -->
+  <path d="M382 465V485" class="data"/>
+  <rect x="246" y="486" width="272" height="56" rx="6" class="block"/>
+  <text x="382" y="508" class="heading" text-anchor="middle">Color register</text>
+  <rect x="328" y="518" width="29" height="13" rx="2" fill="#e1a653"/>
+  <text x="365" y="529" class="detail">16 bits</text>
+
+  <!-- Serializer and byte buffer -->
+  <path d="M382 542V562" class="data"/>
+  <rect x="246" y="563" width="272" height="98" rx="6" class="block"/>
+  <text x="382" y="587" class="heading" text-anchor="middle">Serializer</text>
+  <text x="382" y="609" class="label" text-anchor="middle">RGB565 · RGB444 · RGB666</text>
+  <rect x="259" y="621" width="246" height="28" rx="4" fill="#e7f2f5"/>
+  <text x="382" y="640" class="label" text-anchor="middle">2-byte buffer</text>
+
+  <!-- SPI connection to display -->
+  <path d="M382 649V716" class="data"/>
+  <text x="392" y="699" class="small">SPI</text>
+
+  <!-- LCD -->
+  <rect x="246" y="717" width="272" height="72" rx="6" class="group"/>
+  <rect x="364" y="725" width="36" height="28" rx="2" fill="#183d50"/>
+  <path d="M369 748V739H374V748z M376 748V735H381V748z M383 748V730H388V748z M390 748V737H395V748z" fill="#e1a653"/>
+  <text x="382" y="777" class="heading" text-anchor="middle">LCD</text>
+</svg>

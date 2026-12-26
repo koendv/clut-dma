@@ -69,9 +69,9 @@ extern "C" {
 /* clut_dma CTRL NO_MAP, here in bit 3 of the format: no tile map, every
    tile clut entry 0 */
 #define FMT_NOMAP  8u
-/* clut_dma CTRL BPP2, here in bit 4 of the format: 2 bits per pixel,
+/* clut_dma CTRL DEPTH, here in bits 5:4 of the format; 1: 2 bits per pixel,
    horizontal layout, clut entries of 64 bits */
-#define FMT_BPP2   16u
+#define FMT_2BPP   16u
 
 /* a step of a test. REQ: a clut_dma request of w x h pixels at tile (tx, ty)
    in format fmt, with the clut at offset clut. COLMOD: the display color

@@ -8,7 +8,7 @@
 
   The u8x8 ST7789 driver sends a tile row at a time: the window commands,
   then the pixels from u8x8_clut_stream_rgb444(). With USE_CLUT_DMA that is
-  u8x8_clut_dma_2bpp.c, a request to clut_dma with CTRL BPP2; without it
+  u8x8_clut_dma_2bpp.c, a request to clut_dma with CTRL DEPTH 1; without it
   mui_2bpp/src/u8x8_clut_2bpp.c, the cpu expands the colors. The buffer,
   the tile map and the clut are in fbmem (mui2bpp.h), as clut_dma needs.
 
@@ -326,9 +326,9 @@ static void benchmark_focus(u8g2_t *u8g2)
 
 /* the image: text and data (rv.ld, m1.ld) */
 #ifdef __riscv
-extern char _start[], _sbss[];
+extern char _code_bytes[];
 #define CPU_NAME "RISC-V"
-#define CODE_BYTES ((uint32_t)(_sbss - _start))
+#define CODE_BYTES ((uint32_t)_code_bytes)
 #else
 extern char _sidata[], _sdata[], _edata[];
 #define CPU_NAME "Cortex-M1"
@@ -371,9 +371,9 @@ int main(void)
   puts_("stats: tile rows and time per key, f: benchmark of a focus change\n");
 #endif
 #ifdef USE_CLUT_DMA
-  DMA_CTRL = DMA_BPP2;           /* not started: CTRL reads back what the bitstream has */
-  if (!(DMA_CTRL & DMA_BPP2))
-    puts_("error: CTRL BPP2 reads 0: a bitstream without BPP2\n");
+  DMA_CTRL = DMA_DEPTH(1);           /* not started: CTRL reads back what the bitstream has */
+  if (!(DMA_CTRL & DMA_DEPTH(1)))
+    puts_("error: CTRL DEPTH reads 0: a bitstream without 2 bits per pixel\n");
 #endif
 
   u8g2_Setup_st7789_240x280(&u8g2, buf, byte_lcd, gpio_and_delay);

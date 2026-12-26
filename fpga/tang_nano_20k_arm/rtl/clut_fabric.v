@@ -9,7 +9,9 @@
 //   AHB: fbmem, frame buffer, tile map and clut. FB, MAP and CLUT of clut_dma
 //        are cpu addresses in this slot.
 
-module clut_fabric (
+module clut_fabric #(
+  parameter FB_AW = 12            // fbmem: 2^FB_AW words of 32 bits, 16 kbyte
+) (
   input             clk,
   input             rst_n,
 
@@ -102,8 +104,8 @@ module clut_fabric (
     .reg_wdata(reg_wdata), .reg_rdata(reg_rdata)
   );
 
-  // fbmem: no bus errors. BPP2: also 2 bits per pixel (fw/mui2bpp.c)
-  clut_dma #(.BPP2(1)) dma (
+  // fbmem: no bus errors
+  clut_dma dma (
     .clk(clk), .rst_n(rst_n),
     .reg_wr(reg_wr), .reg_rd(reg_rd), .reg_addr(reg_addr),
     .reg_wdata(reg_wdata), .reg_rdata(reg_rdata),
@@ -113,7 +115,7 @@ module clut_fabric (
     .byte_valid(byte_valid), .byte_data(byte_data), .byte_ready(byte_ready)
   );
 
-  fbmem mem (
+  fbmem #(.AW(FB_AW)) mem (
     .clk(clk), .rst_n(rst_n),
     .hsel(hsel), .haddr(haddr), .htrans(htrans), .hwrite(hwrite),
     .hsize(hsize), .hwdata(hwdata), .hready(hready),
