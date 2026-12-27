@@ -134,7 +134,7 @@ The [anti-aliased menu demo](fpga/tang_nano_20k_riscv/README.md#anti-aliased-men
 
 Anti-aliased color menus in 2.1–2.5 KB of RAM at 2 bpp, written as typed Rust forms.
 
-https://github.com/user-attachments/assets/ae15c07f-eb3f-47e3-9349-e38f071a641d
+[![PY32 demo](fig/py32f030_screenshot.png)](https://github.com/user-attachments/assets/1ee01054-e872-4254-b458-5caf5f7ac49b)
 
 PY32F030, 48 MHz, ST7789, 240 × 280. 2.2 KB RAM used. In software, without clut-dma.
 
