@@ -210,7 +210,7 @@ So the frame buffer is a dual-port block RAM on the AHB slot: the CPU writes it 
 
 RISC-V: GoRV32 has an AHB slave port, an AHB master port into its memory, and APB.
 The registers are on the AHB slave; clut_dma reads the frame buffer, tile map and CLUT from CPU RAM through its own AHB-Lite master, as it would in an MCU.
-The limits are those of the core on this FPGA: Fmax is about 30 MHz, and the 64 KB On-Chip RAM configuration is faulty, so the build runs at 24 MHz with 32 KiB for program and data.
+The limits are those of the core on this FPGA: Fmax is about 30 MHz, so the build runs at 24 MHz. The build uses 32 KiB for program and data.
 
 The publication ([clut-dma.pdf](../clut-dma.pdf), source [clut-dma.md](../clut-dma.md)) describes this file.
 

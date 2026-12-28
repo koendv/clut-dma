@@ -9,9 +9,7 @@
 #                page buffer of PAGE_ROWS tile rows (default 2), black and
 #                white; fbmem only the bytes it uses. COLOR=1,
 #                USE_CLUT_DMA=0: as in the Cortex-M1 build. key b: a benchmark
-#                With compressed instructions all fit in the 32 KiB On-Chip
-#                RAM. The 64 KB configuration of GoRV32 is faulty: a byte
-#                store at times lands one word further (found with stars).
+#                With compressed instructions all fit in the 32 KiB On-Chip RAM.
 #   make mui2bpp the menu of ../../../mui_2bpp (mui2bpp.c of the Cortex-M1
 #                build): 2 bits per pixel, anti-aliased, English and Chinese,
 #                keys on UART1; a page buffer of MUI2_PAGE_ROWS tile rows
